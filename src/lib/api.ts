@@ -239,6 +239,7 @@ export const usersApi = {
 // ── Real Estate ─────────────────────────────────────────────────────
 export const realEstateApi = {
   getSummary: () => api.get("/api/real-estate/summary"),
+  collectSale: (id: string, data: unknown) => api.post(`/api/real-estate/sales/${id}/collect`, data),
   getCollectionReport: () => api.get("/api/real-estate/collection-report"),
   getAgingReport: () => api.get("/api/real-estate/aging-report"),
   getBlocks: () => api.get("/api/real-estate/blocks"),

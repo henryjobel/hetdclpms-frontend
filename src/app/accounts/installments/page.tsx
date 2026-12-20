@@ -7,6 +7,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { DataTable } from "@/components/ui/data-table";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { accountsApi, projectsApi } from "@/lib/api";
+import { showToast } from "@/lib/feedback";
 import { CreditCard, DollarSign, Plus, Search, Loader2, X, Trash2 } from "lucide-react";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ interface Installment {
   paid: number;
   status: string;
   project: { name: string };
-  schedule: Array<{ id: string; dueDate: string; amount: number; status: string }>;
+  schedule: Array<{ id: string; dueDate: string; amount: number; paidAmount?: number; status: string }>;
 }
 
 interface Project { id: string; name: string }
@@ -100,6 +101,21 @@ export default function InstallmentsPage() {
     }
   }
 
+  async function handleCollect(inst: Installment) {
+    const next = inst.schedule.find((x) => x.status !== "paid");
+    if (!next) { showToast("No due installment", "info"); return; }
+    const remaining = next.amount - (next.paidAmount || 0);
+    const input = window.prompt(`Collect amount (due ৳${remaining})`, String(remaining));
+    if (!input) return;
+    try {
+      await accountsApi.payInstallment(inst.id, { scheduleId: next.id, amount: Number(input), paidDate: new Date().toISOString() });
+      showToast("Collection recorded — sale due updated", "success");
+      fetchAll();
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Collection failed", "error");
+    }
+  }
+
   async function handleDelete() {
     if (!deleteId) return;
     setDeleting(true);
@@ -167,9 +183,12 @@ export default function InstallmentsPage() {
                 { key: "nextDue", header: "Next Due", render: (v) => v ? formatDate(v as string) : <span className="text-gray-400">—</span> },
                 { key: "status", header: "Status", render: (v) => <Badge variant={statusVariant[v as string] ?? "default"}>{(v as string).toLowerCase()}</Badge> },
                 { key: "id", header: "Actions", render: (v) => (
-                  <button onClick={() => setDeleteId(v as string)} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <span className="flex gap-1">
+                    <button onClick={() => { const inst = installments.find((x) => x.id === v); if (inst) handleCollect(inst); }} className="px-2 py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 text-xs font-medium">Collect</button>
+                    <button onClick={() => setDeleteId(v as string)} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
                 )},
               ]}
             />

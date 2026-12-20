@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatCard } from "@/components/ui/stat-card";
 import { billsApi, operationsApi, projectsApi } from "@/lib/api";
-import { FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2, Plus, X } from "lucide-react";
+import { showToast } from "@/lib/feedback";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface BillingFilterPageProps {
@@ -25,6 +26,23 @@ interface BillingFilterPageProps {
 export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPageProps) {
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
+  const [form, setForm] = useState({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" });
+  const [saving, setSaving] = useState(false);
+  const canCreate = ["period", "adjustment", "contractor-bills", "labor-worker-bills"].includes(mode);
+  const typeMapCreate: Record<string, string> = { period: "PERCENTAGE", adjustment: "ADJUSTMENT", "contractor-bills": "CONTRACTOR", "labor-worker-bills": "LABOR" };
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault(); setSaving(true);
+    try {
+      const res = await operationsApi.createBilling({ title: form.title, billingType: typeMapCreate[mode], projectId: form.projectId || undefined, billedAmount: Number(form.billedAmount || 0), billingDate: form.billingDate || undefined, dueDate: form.dueDate || undefined, remarks: form.remarks || undefined });
+      setRows((prev) => [res.data.data, ...prev]);
+      setShowCreate(false); setForm({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" });
+      showToast("Bill created", "success");
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to create bill", "error");
+    } finally { setSaving(false); }
+  }
 
   useEffect(() => {
     async function fetchRows() {
@@ -54,6 +72,7 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
       }
     }
     fetchRows();
+    projectsApi.getAll().then((r) => setProjects(r.data.data || [])).catch(() => {});
   }, [mode]);
 
   const totalAmount = rows.reduce((sum, row) =>
@@ -105,7 +124,7 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
       </div>
 
       <Card>
-        <CardHeader><CardTitle>{title} Register</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between"><CardTitle>{title} Register</CardTitle>{canCreate && <button onClick={() => setShowCreate(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" /> Create Bill</button>}</CardHeader>
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
@@ -117,6 +136,33 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
           )}
         </CardContent>
       </Card>
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h3 className="text-base font-semibold text-gray-900">Create Bill</h3>
+              <button onClick={() => setShowCreate(false)}><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <form onSubmit={handleCreate} className="p-6 space-y-3">
+              <input required placeholder="Bill title *" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+              <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
+                <option value="">— Project (optional) —</option>
+                {projects.map((pr) => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
+              </select>
+              <input required type="number" min="0" placeholder="Amount (৳) *" value={form.billedAmount} onChange={(e) => setForm({ ...form, billedAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-gray-600">Billing date<input type="date" value={form.billingDate} onChange={(e) => setForm({ ...form, billingDate: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg mt-1" /></label>
+                <label className="text-xs text-gray-600">Due date<input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg mt-1" /></label>
+              </div>
+              <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-gray-200 rounded-lg">Cancel</button>
+                <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white rounded-lg font-medium flex items-center gap-2">{saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Create Bill</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </MainLayout>
   );
 }

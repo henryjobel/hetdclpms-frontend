@@ -110,7 +110,7 @@ export default function RealEstateSalesPage() {
       if (editId) await realEstateApi.updateSale(editId, payload);
       else await realEstateApi.createSale(payload);
       closeModal();
-      fetchAll();
+      await fetchAll();
     } finally {
       setSaving(false);
     }
@@ -119,7 +119,7 @@ export default function RealEstateSalesPage() {
   async function handleDelete(id: string) {
     if (!(await confirmAction("Delete this sale?"))) return;
     await realEstateApi.deleteSale(id);
-    fetchAll();
+    await fetchAll();
   }
 
   async function handleInstallmentPlan(sale: Sale) {
