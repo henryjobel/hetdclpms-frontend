@@ -45,6 +45,10 @@ export default function InstallmentsPage() {
   const [error, setError] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [collectTarget, setCollectTarget] = useState<{ inst: Installment; scheduleId: string; remaining: number } | null>(null);
+  const [collectAmount, setCollectAmount] = useState("");
+  const [collecting, setCollecting] = useState(false);
+  const [collectError, setCollectError] = useState("");
 
   async function fetchAll() {
     try {
@@ -101,18 +105,40 @@ export default function InstallmentsPage() {
     }
   }
 
-  async function handleCollect(inst: Installment) {
-    const next = inst.schedule.find((x) => x.status !== "paid");
+  function openCollect(inst: Installment) {
+    const next = [...(inst.schedule || [])]
+      .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+      .find((x) => x.status !== "paid" && x.amount - (x.paidAmount || 0) > 0);
     if (!next) { showToast("No due installment", "info"); return; }
     const remaining = next.amount - (next.paidAmount || 0);
-    const input = window.prompt(`Collect amount (due ৳${remaining})`, String(remaining));
-    if (!input) return;
+    setCollectTarget({ inst, scheduleId: next.id, remaining });
+    setCollectAmount(String(remaining));
+    setCollectError("");
+  }
+
+  async function handleCollect(e: React.FormEvent) {
+    e.preventDefault();
+    if (!collectTarget || collecting) return;
+    const amount = Number(collectAmount);
+    if (!Number.isFinite(amount) || amount <= 0) { setCollectError("Enter an amount greater than zero"); return; }
+    if (amount > collectTarget.remaining) { setCollectError(`Amount exceeds due ৳${formatNumber(collectTarget.remaining)}`); return; }
+    setCollecting(true);
+    setCollectError("");
     try {
-      await accountsApi.payInstallment(inst.id, { scheduleId: next.id, amount: Number(input), paidDate: new Date().toISOString() });
+      await accountsApi.payInstallment(collectTarget.inst.id, {
+        scheduleId: collectTarget.scheduleId,
+        amount,
+        paidDate: new Date().toISOString(),
+      });
+      setCollectTarget(null);
       showToast("Collection recorded — sale due updated", "success");
-      fetchAll();
+      await fetchAll();
     } catch (err: unknown) {
-      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Collection failed", "error");
+      const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Collection failed";
+      setCollectError(message);
+      showToast(message, "error");
+    } finally {
+      setCollecting(false);
     }
   }
 
@@ -184,7 +210,7 @@ export default function InstallmentsPage() {
                 { key: "status", header: "Status", render: (v) => <Badge variant={statusVariant[v as string] ?? "default"}>{(v as string).toLowerCase()}</Badge> },
                 { key: "id", header: "Actions", render: (v) => (
                   <span className="flex gap-1">
-                    <button onClick={() => { const inst = installments.find((x) => x.id === v); if (inst) handleCollect(inst); }} className="px-2 py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 text-xs font-medium">Collect</button>
+                    <button onClick={() => { const inst = installments.find((x) => x.id === v); if (inst) openCollect(inst); }} className="px-2 py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 text-xs font-medium">Collect</button>
                     <button onClick={() => setDeleteId(v as string)} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -195,6 +221,38 @@ export default function InstallmentsPage() {
           )}
         </CardContent>
       </Card>
+
+      {collectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h3 className="text-base font-semibold text-gray-900">Collect Installment</h3>
+              <button type="button" onClick={() => !collecting && setCollectTarget(null)}><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <form onSubmit={handleCollect} className="p-6 space-y-4">
+              <p className="text-sm text-gray-600">
+                {collectTarget.inst.client} — {collectTarget.inst.project.name} ({collectTarget.inst.unit})<br />
+                Due for this installment: <span className="font-semibold text-gray-900">৳{formatNumber(collectTarget.remaining)}</span>
+              </p>
+              {collectError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{collectError}</p>}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Collection Amount (৳) *</label>
+                <input type="number" min="1" max={collectTarget.remaining} step="any" required autoFocus
+                  value={collectAmount} onChange={(e) => setCollectAmount(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" disabled={collecting} onClick={() => setCollectTarget(null)}
+                  className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50">Cancel</button>
+                <button type="submit" disabled={collecting}
+                  className="px-4 py-2 text-sm bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white rounded-lg font-medium flex items-center gap-2">
+                  {collecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Collect
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {deleteId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
