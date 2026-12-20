@@ -81,7 +81,7 @@ export default function RealEstateUnitsPage() {
       if (editId) await realEstateApi.updateUnit(editId, payload);
       else await realEstateApi.createUnit(payload);
       closeModal();
-      fetchAll();
+      await fetchAll();
     } finally {
       setSaving(false);
     }
@@ -90,7 +90,7 @@ export default function RealEstateUnitsPage() {
   async function handleDelete(id: string) {
     if (!(await confirmAction("Delete this unit?"))) return;
     await realEstateApi.deleteUnit(id);
-    fetchAll();
+    await fetchAll();
   }
 
   return (

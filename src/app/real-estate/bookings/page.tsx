@@ -86,7 +86,7 @@ export default function RealEstateBookingsPage() {
       if (editId) await realEstateApi.updateBooking(editId, payload);
       else await realEstateApi.createBooking(payload);
       closeModal();
-      fetchAll();
+      await fetchAll();
     } finally {
       setSaving(false);
     }
@@ -95,7 +95,7 @@ export default function RealEstateBookingsPage() {
   async function handleDelete(id: string) {
     if (!(await confirmAction("Delete this booking?"))) return;
     await realEstateApi.deleteBooking(id);
-    fetchAll();
+    await fetchAll();
   }
 
   async function handleCancelBooking(booking: Booking) {
@@ -104,7 +104,7 @@ export default function RealEstateBookingsPage() {
       refundAmount: booking.bookingAmount || 0,
       remarks: "Cancelled from booking screen",
     });
-    fetchAll();
+    await fetchAll();
   }
 
   const projectUnits = units.filter((unit) => {

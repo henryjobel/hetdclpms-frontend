@@ -8,7 +8,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants";
 import { projectsApi } from "@/lib/api";
-import { confirmAction } from "@/lib/feedback";
+import { confirmAction, showToast } from "@/lib/feedback";
 import { Building2, TrendingUp, DollarSign, CheckCircle, Plus, Search, Loader2, X, Pencil, Trash2, Eye } from "lucide-react";
 import Link from "next/link";
 
@@ -137,9 +137,13 @@ export default function ProjectsPage() {
     if (!(await confirmAction("Delete this project and all related records?"))) return;
     try {
       await projectsApi.delete(id);
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+      showToast("Project deleted", "success");
       fetchProjects();
-    } catch {
-      setError("Failed to delete project");
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to delete project";
+      setError(msg);
+      showToast(msg, "error");
     }
   }
 
@@ -157,6 +161,7 @@ export default function ProjectsPage() {
         />
       </div>
 
+      {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">{error}</p>}
       {/* Controls */}
       <Card className="mb-6">
         <CardContent className="py-4">
