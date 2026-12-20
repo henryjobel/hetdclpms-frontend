@@ -19,7 +19,11 @@ interface Voucher {
   description?: string;
   project?: { name: string };
   createdBy?: { name: string };
+  paymentMethod?: string;
+  ledgerEntries?: Array<{ debit: number; credit: number; account?: { name: string; code: string } }>;
 }
+
+interface Account { id: string; code: string; name: string; type: string }
 
 interface Project { id: string; name: string }
 
@@ -27,11 +31,12 @@ const statusVariant: Record<string, "success" | "warning"> = {
   approved: "success", pending: "warning",
 };
 
-const defaultForm = { type: "PAYMENT", projectId: "", amount: "", description: "" };
+const defaultForm = { type: "PAYMENT", projectId: "", amount: "", description: "", voucherDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", debitAccountId: "", creditAccountId: "" };
 
 export default function VouchersPage() {
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -44,9 +49,10 @@ export default function VouchersPage() {
 
   async function fetchAll() {
     try {
-      const [vr, pr] = await Promise.all([accountsApi.getVouchers(), projectsApi.getAll()]);
+      const [vr, pr, ar] = await Promise.all([accountsApi.getVouchers(), projectsApi.getAll(), accountsApi.getChart()]);
       setVouchers(vr.data.data || []);
       setProjects(pr.data.data || []);
+      setAccounts(ar.data.data || []);
     } catch {
       setVouchers([]);
     } finally {
@@ -67,6 +73,9 @@ export default function VouchersPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.debitAccountId || !form.creditAccountId) { setError("Select debit and credit accounts."); return; }
+    if (form.debitAccountId === form.creditAccountId) { setError("Debit and credit accounts must be different."); return; }
+    if (!(parseFloat(form.amount) > 0)) { setError("Amount must be greater than zero."); return; }
     setSaving(true);
     setError("");
     try {
@@ -90,7 +99,9 @@ export default function VouchersPage() {
     try {
       await accountsApi.approveVoucher(id);
       fetchAll();
-    } catch { /* noop */ }
+    } catch (err: unknown) {
+      setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to approve voucher");
+    }
   }
 
   async function handleDelete() {
@@ -106,6 +117,9 @@ export default function VouchersPage() {
   const tableData = filtered.map((v) => ({
     ...v,
     project: v.project?.name ?? "General",
+    debitAccount: v.ledgerEntries?.find((e) => e.debit > 0)?.account?.name ?? "—",
+    creditAccount: v.ledgerEntries?.find((e) => e.credit > 0)?.account?.name ?? "—",
+    paymentMethod: v.paymentMethod ?? "—",
     createdBy: v.createdBy?.name ?? "—",
     _id: v.id,
     _status: v.status,
@@ -120,6 +134,7 @@ export default function VouchersPage() {
         <StatCard title="Approved Value" value={`৳${formatCurrency(totalApproved)}`} icon={DollarSign} iconColor="text-purple-600" iconBg="bg-purple-50" />
       </div>
 
+      {error && !showModal && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">{error}</p>}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Voucher List</CardTitle>
@@ -154,6 +169,9 @@ export default function VouchersPage() {
                 { key: "project", header: "Project" },
                 { key: "amount", header: "Amount", render: (v) => formatCurrency(v as number) },
                 { key: "voucherDate", header: "Date", render: (v) => formatDate(v as string) },
+                { key: "debitAccount", header: "Debit A/C" },
+                { key: "creditAccount", header: "Credit A/C" },
+                { key: "paymentMethod", header: "Method" },
                 { key: "description", header: "Description", render: (v) => v ? (v as string) : "—" },
                 { key: "status", header: "Status", render: (v) => <Badge variant={statusVariant[v as string] ?? "default"}>{v as string}</Badge> },
                 {
@@ -221,9 +239,40 @@ export default function VouchersPage() {
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Debit Account *</label>
+                  <select required value={form.debitAccountId} onChange={(e) => setForm({ ...form, debitAccountId: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
+                    <option value="">— Select debit —</option>
+                    {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Credit Account *</label>
+                  <select required value={form.creditAccountId} onChange={(e) => setForm({ ...form, creditAccountId: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
+                    <option value="">— Select credit —</option>
+                    {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Voucher Date *</label>
+                  <input type="date" required value={form.voucherDate} onChange={(e) => setForm({ ...form, voucherDate: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Payment Method *</label>
+                  <select value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
+                    {["CASH", "BANK", "BKASH", "NAGAD", "CHEQUE"].map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                </div>
+              </div>
+              <p className="text-xs text-gray-400">New vouchers stay Pending until approved.</p>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Amount (৳) *</label>
-                <input type="number" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                <input type="number" min="0.01" step="any" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
               </div>
               <div>

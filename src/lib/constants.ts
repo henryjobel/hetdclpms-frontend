@@ -24,7 +24,7 @@ export const PROJECT_STATUS = {
 
 export const PROJECT_STATUS_LABELS: Record<string, string> = {
   planning: "Planning",
-  active: "Running",
+  active: "Active",
   on_hold: "On Hold",
   completed: "Completed",
   cancelled: "Cancelled",

@@ -101,7 +101,7 @@ const navItems: NavItem[] = [
         ],
       },
       {
-        label: "Procurement / Inventory",
+        label: "Project Procurement",
         icon: Package,
         children: [
           { label: "Material Requisition", href: "/projects/procurement/material-requisition", icon: ClipboardList },
@@ -126,7 +126,7 @@ const navItems: NavItem[] = [
         ],
       },
       {
-        label: "Accounts",
+        label: "Project Accounts",
         icon: Wallet,
         children: [
           { label: "Voucher", href: "/projects/accounts/voucher", icon: FileText },
@@ -140,7 +140,7 @@ const navItems: NavItem[] = [
         ],
       },
       {
-        label: "Real Estate",
+        label: "Project Real Estate",
         icon: Home,
         children: [
           { label: "Flat / Land / Unit Setup", href: "/projects/real-estate/units", icon: Landmark },
@@ -286,6 +286,18 @@ const navItems: NavItem[] = [
 interface SidebarItemProps {
   item: NavItem;
   level?: number;
+  activeHref?: string | null;
+}
+
+function collectHrefs(items: NavItem[]): string[] {
+  return items.flatMap((item) => [...(item.href ? [item.href] : []), ...collectHrefs(item.children ?? [])]);
+}
+
+function bestActiveHref(pathname: string): string | null {
+  const matches = collectHrefs(navItems).filter(
+    (href) => href === pathname || (href !== "/" && pathname.startsWith(`${href}/`)),
+  );
+  return matches.sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
 function hasActiveRoute(item: NavItem, pathname: string): boolean {
@@ -296,7 +308,7 @@ function hasActiveRoute(item: NavItem, pathname: string): boolean {
   return Boolean(item.children?.some((child) => hasActiveRoute(child, pathname)));
 }
 
-function SidebarItem({ item, level = 0 }: SidebarItemProps) {
+function SidebarItem({ item, level = 0, activeHref }: SidebarItemProps) {
   const pathname = usePathname();
   const activeBranch = hasActiveRoute(item, pathname);
   const [open, setOpen] = useState(() => activeBranch);
@@ -306,7 +318,7 @@ function SidebarItem({ item, level = 0 }: SidebarItemProps) {
     if (activeBranch) setOpen(true);
   }, [activeBranch]);
 
-  const isActive = item.href === pathname || Boolean(item.href && !["/", "/projects", "/project-module"].includes(item.href) && pathname.startsWith(`${item.href}/`));
+  const isActive = Boolean(item.href && item.href === activeHref);
 
   if (item.children) {
     return (
@@ -328,7 +340,7 @@ function SidebarItem({ item, level = 0 }: SidebarItemProps) {
         {open && (
           <div className="mt-0.5 ml-2 border-l border-gray-200 pl-2">
             {item.children.map((child) => (
-              <SidebarItem key={child.href ?? child.label} item={child} level={level + 1} />
+              <SidebarItem key={child.href ?? child.label} item={child} level={level + 1} activeHref={activeHref} />
             ))}
           </div>
         )}
@@ -357,6 +369,8 @@ function SidebarItem({ item, level = 0 }: SidebarItemProps) {
 }
 
 export function Sidebar() {
+  const pathname = usePathname();
+  const activeHref = bestActiveHref(pathname);
   return (
     <aside className="fixed inset-y-0 left-0 w-80 bg-white border-r border-gray-200 flex flex-col z-30">
       {/* Logo */}
@@ -373,7 +387,7 @@ export function Sidebar() {
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-1">
         {navItems.map((item) => (
-          <SidebarItem key={item.href ?? item.label} item={item} />
+          <SidebarItem key={item.href ?? item.label} item={item} activeHref={activeHref} />
         ))}
       </nav>
 
