@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { authApi } from "@/lib/api";
 
 interface AuthUser {
@@ -38,25 +38,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
-  async function login(email: string, password: string) {
+  const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);
     const { token: t, user: u } = res.data;
     localStorage.setItem("het_token", t);
     localStorage.setItem("het_user", JSON.stringify(u));
     setToken(t);
     setUser(u);
-  }
+  }, []);
 
-  function logout() {
+  const logout = useCallback(() => {
     localStorage.removeItem("het_token");
     localStorage.removeItem("het_user");
     setToken(null);
     setUser(null);
     window.location.href = "/login";
-  }
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, token, loading, login, logout }),
+    [user, token, loading, login, logout]
+  );
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

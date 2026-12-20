@@ -158,6 +158,8 @@ export const accountsApi = {
   getVouchers: (params?: Record<string, string>) =>
     api.get("/api/accounts/vouchers", { params }),
   createVoucher: (data: unknown) => api.post("/api/accounts/vouchers", data),
+  updateVoucher: (id: string, data: unknown) =>
+    api.put(`/api/accounts/vouchers/${id}`, data),
   approveVoucher: (id: string) =>
     api.patch(`/api/accounts/vouchers/${id}/approve`),
   getLedger: (params?: Record<string, string>) =>

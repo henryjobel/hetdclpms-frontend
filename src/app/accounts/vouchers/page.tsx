@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatCard } from "@/components/ui/stat-card";
 import { DataTable } from "@/components/ui/data-table";
 import { accountsApi, projectsApi } from "@/lib/api";
-import { FileText, DollarSign, Plus, Search, Loader2, X, CheckCircle, Trash2 } from "lucide-react";
+import { FileText, DollarSign, Plus, Search, Loader2, X, CheckCircle, Trash2, Pencil } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface Voucher {
@@ -17,10 +17,11 @@ interface Voucher {
   voucherDate: string;
   status: string;
   description?: string;
-  project?: { name: string };
+  projectId?: string | null;
+  project?: { id?: string; name: string };
   createdBy?: { name: string };
   paymentMethod?: string;
-  ledgerEntries?: Array<{ debit: number; credit: number; account?: { name: string; code: string } }>;
+  ledgerEntries?: Array<{ debit: number; credit: number; accountId?: string; account?: { id?: string; name: string; code: string } }>;
 }
 
 interface Account { id: string; code: string; name: string; type: string }
@@ -44,13 +45,18 @@ export default function VouchersPage() {
   const [form, setForm] = useState(defaultForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [editId, setEditId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  async function fetchVouchers() {
+    const vr = await accountsApi.getVouchers();
+    setVouchers(vr.data.data || []);
+  }
+
   async function fetchAll() {
     try {
-      const [vr, pr, ar] = await Promise.all([accountsApi.getVouchers(), projectsApi.getAll(), accountsApi.getChart()]);
-      setVouchers(vr.data.data || []);
+      const [, pr, ar] = await Promise.all([fetchVouchers(), projectsApi.getAll(), accountsApi.getChart()]);
       setProjects(pr.data.data || []);
       setAccounts(ar.data.data || []);
     } catch {
@@ -60,18 +66,51 @@ export default function VouchersPage() {
     }
   }
 
+  function closeModal() {
+    setShowModal(false);
+    setEditId(null);
+    setForm(defaultForm);
+    setError("");
+  }
+
+  function openEdit(v: Voucher) {
+    if (v.status.toLowerCase() !== "pending") return;
+    const debit = v.ledgerEntries?.find((e) => e.debit > 0);
+    const credit = v.ledgerEntries?.find((e) => e.credit > 0);
+    setEditId(v.id);
+    setForm({
+      type: v.type,
+      projectId: v.projectId || v.project?.id || "",
+      amount: String(v.amount ?? ""),
+      description: v.description || "",
+      voucherDate: v.voucherDate ? new Date(v.voucherDate).toISOString().slice(0, 10) : defaultForm.voucherDate,
+      paymentMethod: v.paymentMethod || "CASH",
+      debitAccountId: debit?.accountId || debit?.account?.id || "",
+      creditAccountId: credit?.accountId || credit?.account?.id || "",
+    });
+    setError("");
+    setShowModal(true);
+  }
+
   useEffect(() => { fetchAll(); }, []);
 
-  const filtered = vouchers.filter((v) => {
-    const matchSearch = (v.project?.name ?? "").toLowerCase().includes(search.toLowerCase()) ||
-      v.voucherNo.toLowerCase().includes(search.toLowerCase());
-    const matchType = typeFilter === "all" || v.type === typeFilter;
-    return matchSearch && matchType;
-  });
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return vouchers.filter((v) => {
+      const matchSearch = (v.project?.name ?? "").toLowerCase().includes(q) ||
+        v.voucherNo.toLowerCase().includes(q);
+      const matchType = typeFilter === "all" || v.type === typeFilter;
+      return matchSearch && matchType;
+    });
+  }, [vouchers, search, typeFilter]);
 
-  const totalApproved = vouchers.filter((v) => v.status === "approved").reduce((a, v) => a + v.amount, 0);
+  const { totalApproved, approvedCount, pendingCount } = useMemo(() => ({
+    totalApproved: vouchers.filter((v) => v.status === "approved").reduce((a, v) => a + v.amount, 0),
+    approvedCount: vouchers.filter((v) => v.status === "approved").length,
+    pendingCount: vouchers.filter((v) => v.status === "pending").length,
+  }), [vouchers]);
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.debitAccountId || !form.creditAccountId) { setError("Select debit and credit accounts."); return; }
     if (form.debitAccountId === form.creditAccountId) { setError("Debit and credit accounts must be different."); return; }
@@ -79,17 +118,18 @@ export default function VouchersPage() {
     setSaving(true);
     setError("");
     try {
-      await accountsApi.createVoucher({
+      const payload = {
         ...form,
         amount: parseFloat(form.amount) || 0,
         projectId: form.projectId || undefined,
         entries: [],
-      });
-      setShowModal(false);
-      setForm(defaultForm);
-      fetchAll();
+      };
+      if (editId) await accountsApi.updateVoucher(editId, payload);
+      else await accountsApi.createVoucher(payload);
+      closeModal();
+      await fetchVouchers();
     } catch (err: unknown) {
-      setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to create voucher");
+      setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error || (editId ? "Failed to update voucher" : "Failed to create voucher"));
     } finally {
       setSaving(false);
     }
@@ -98,7 +138,7 @@ export default function VouchersPage() {
   async function handleApprove(id: string) {
     try {
       await accountsApi.approveVoucher(id);
-      fetchAll();
+      await fetchVouchers();
     } catch (err: unknown) {
       setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to approve voucher");
     }
@@ -110,11 +150,11 @@ export default function VouchersPage() {
     try {
       await accountsApi.deleteVoucher(deleteId);
       setDeleteId(null);
-      fetchAll();
+      await fetchVouchers();
     } catch { /* noop */ } finally { setDeleting(false); }
   }
 
-  const tableData = filtered.map((v) => ({
+  const tableData = useMemo(() => filtered.map((v) => ({
     ...v,
     project: v.project?.name ?? "General",
     debitAccount: v.ledgerEntries?.find((e) => e.debit > 0)?.account?.name ?? "—",
@@ -123,14 +163,15 @@ export default function VouchersPage() {
     createdBy: v.createdBy?.name ?? "—",
     _id: v.id,
     _status: v.status,
-  }));
+    _voucher: v,
+  })), [filtered]);
 
   return (
     <MainLayout title="Vouchers" subtitle="Manage payment, receipt, journal and other vouchers">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Total Vouchers" value={vouchers.length} icon={FileText} iconColor="text-blue-600" iconBg="bg-blue-50" />
-        <StatCard title="Approved" value={vouchers.filter((v) => v.status === "approved").length} icon={FileText} iconColor="text-green-600" iconBg="bg-green-50" />
-        <StatCard title="Pending" value={vouchers.filter((v) => v.status === "pending").length} icon={FileText} iconColor="text-yellow-600" iconBg="bg-yellow-50" />
+        <StatCard title="Approved" value={approvedCount} icon={FileText} iconColor="text-green-600" iconBg="bg-green-50" />
+        <StatCard title="Pending" value={pendingCount} icon={FileText} iconColor="text-yellow-600" iconBg="bg-yellow-50" />
         <StatCard title="Approved Value" value={`৳${formatCurrency(totalApproved)}`} icon={DollarSign} iconColor="text-purple-600" iconBg="bg-purple-50" />
       </div>
 
@@ -151,7 +192,7 @@ export default function VouchersPage() {
                 <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</option>
               ))}
             </select>
-            <button onClick={() => setShowModal(true)}
+            <button onClick={() => { setEditId(null); setForm(defaultForm); setShowModal(true); }}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium">
               <Plus className="w-4 h-4" /> New Voucher
             </button>
@@ -178,11 +219,17 @@ export default function VouchersPage() {
                   key: "_id", header: "Actions",
                   render: (v, row) => (
                     <div className="flex gap-1.5 items-center">
-                      {row._status === "pending" && (
-                        <button onClick={() => handleApprove(v as string)}
-                          className="flex items-center gap-1 text-xs px-2 py-1 bg-green-50 text-green-700 rounded hover:bg-green-100">
-                          <CheckCircle className="w-3 h-3" /> Approve
-                        </button>
+                      {String(row._status).toLowerCase() === "pending" && (
+                        <>
+                          <button onClick={() => openEdit(row._voucher as Voucher)} title="Edit pending voucher"
+                            className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button onClick={() => handleApprove(v as string)}
+                            className="flex items-center gap-1 text-xs px-2 py-1 bg-green-50 text-green-700 rounded hover:bg-green-100">
+                            <CheckCircle className="w-3 h-3" /> Approve
+                          </button>
+                        </>
                       )}
                       <button onClick={() => setDeleteId(v as string)}
                         className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600">
@@ -217,10 +264,10 @@ export default function VouchersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h3 className="text-base font-semibold text-gray-900">New Voucher</h3>
-              <button onClick={() => { setShowModal(false); setError(""); }}><X className="w-5 h-5 text-gray-400" /></button>
+              <h3 className="text-base font-semibold text-gray-900">{editId ? "Edit Voucher" : "New Voucher"}</h3>
+              <button onClick={closeModal}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
-            <form onSubmit={handleCreate} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
               {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Voucher Type *</label>
@@ -269,7 +316,7 @@ export default function VouchersPage() {
                   </select>
                 </div>
               </div>
-              <p className="text-xs text-gray-400">New vouchers stay Pending until approved.</p>
+              <p className="text-xs text-gray-400">{editId ? "Only Pending vouchers can be edited." : "New vouchers stay Pending until approved."}</p>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Amount (৳) *</label>
                 <input type="number" min="0.01" step="any" required value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })}
@@ -281,11 +328,11 @@ export default function VouchersPage() {
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
               </div>
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => { setShowModal(false); setError(""); }}
+                <button type="button" onClick={closeModal}
                   className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
                 <button type="submit" disabled={saving}
                   className="px-4 py-2 text-sm bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white rounded-lg font-medium flex items-center gap-2">
-                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Create Voucher
+                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {editId ? "Update Voucher" : "Create Voucher"}
                 </button>
               </div>
             </form>

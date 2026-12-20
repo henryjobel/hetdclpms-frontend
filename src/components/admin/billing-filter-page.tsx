@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { StatCard } from "@/components/ui/stat-card";
 import { billsApi, operationsApi, projectsApi } from "@/lib/api";
-import { FileText, Loader2, Plus, X } from "lucide-react";
-import { showToast } from "@/lib/feedback";
+import { CheckCircle, FileText, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface BillingFilterPageProps {
@@ -30,18 +30,62 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
   const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
   const [form, setForm] = useState({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" });
   const [saving, setSaving] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
   const canCreate = ["period", "adjustment", "contractor-bills", "labor-worker-bills"].includes(mode);
   const typeMapCreate: Record<string, string> = { period: "PERCENTAGE", adjustment: "ADJUSTMENT", "contractor-bills": "CONTRACTOR", "labor-worker-bills": "LABOR" };
-  async function handleCreate(e: React.FormEvent) {
+  function closeModal() {
+    setShowCreate(false); setEditId(null);
+    setForm({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" });
+  }
+  function openEdit(row: Record<string, unknown>) {
+    setEditId(String(row.id));
+    setForm({
+      title: String(row.title || ""),
+      projectId: String(row.projectId || (row.project as { id?: string } | null)?.id || ""),
+      billedAmount: String(row.billedAmount ?? row.amount ?? ""),
+      billingDate: row.billingDate ? new Date(String(row.billingDate)).toISOString().slice(0, 10) : "",
+      dueDate: row.dueDate ? new Date(String(row.dueDate)).toISOString().slice(0, 10) : "",
+      remarks: String(row.remarks || ""),
+    });
+    setShowCreate(true);
+  }
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault(); setSaving(true);
+    const payload = { title: form.title, billingType: typeMapCreate[mode], projectId: form.projectId || undefined, billedAmount: Number(form.billedAmount || 0), billingDate: form.billingDate || undefined, dueDate: form.dueDate || undefined, remarks: form.remarks || undefined };
     try {
-      const res = await operationsApi.createBilling({ title: form.title, billingType: typeMapCreate[mode], projectId: form.projectId || undefined, billedAmount: Number(form.billedAmount || 0), billingDate: form.billingDate || undefined, dueDate: form.dueDate || undefined, remarks: form.remarks || undefined });
-      setRows((prev) => [res.data.data, ...prev]);
-      setShowCreate(false); setForm({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" });
-      showToast("Bill created", "success");
+      if (editId) {
+        const res = await operationsApi.updateBilling(editId, payload);
+        const updated = res.data.data || { ...payload, id: editId };
+        setRows((prev) => prev.map((r) => (String(r.id) === editId ? { ...r, ...updated } : r)));
+        showToast("Bill updated", "success");
+      } else {
+        const res = await operationsApi.createBilling(payload);
+        setRows((prev) => [res.data.data, ...prev]);
+        showToast("Bill created", "success");
+      }
+      closeModal();
     } catch (err: unknown) {
-      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to create bill", "error");
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || (editId ? "Failed to update bill" : "Failed to create bill"), "error");
     } finally { setSaving(false); }
+  }
+  async function handleDelete(row: Record<string, unknown>) {
+    if (!(await confirmAction("Delete this billing record?"))) return;
+    try {
+      await operationsApi.deleteBilling(String(row.id));
+      setRows((prev) => prev.filter((r) => String(r.id) !== String(row.id)));
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to delete bill", "error");
+    }
+  }
+  async function handleApprove(row: Record<string, unknown>) {
+    try {
+      const res = await operationsApi.updateBillingStatus(String(row.id), { status: "APPROVED", paidAmount: Number(row.paidAmount || 0) });
+      const updated = res.data.data || { status: "APPROVED" };
+      setRows((prev) => prev.map((r) => (String(r.id) === String(row.id) ? { ...r, ...updated, status: updated.status || "APPROVED" } : r)));
+      showToast("Bill approved", "success");
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to approve bill", "error");
+    }
   }
 
   useEffect(() => {
@@ -72,11 +116,34 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
       }
     }
     fetchRows();
-    projectsApi.getAll().then((r) => setProjects(r.data.data || [])).catch(() => {});
+    // Project list is only needed for the create/edit form.
+    if (["period", "adjustment", "contractor-bills", "labor-worker-bills"].includes(mode)) {
+      projectsApi.getAll().then((r) => setProjects(r.data.data || [])).catch(() => {});
+    }
   }, [mode]);
 
-  const totalAmount = rows.reduce((sum, row) =>
-    sum + Number(row.amount || row.totalAmount || row.billedAmount || 0), 0);
+  const { totalAmount, approvedCount, pendingCount } = useMemo(() => ({
+    totalAmount: rows.reduce((sum, row) => sum + Number(row.amount || row.totalAmount || row.billedAmount || 0), 0),
+    approvedCount: rows.filter((row) => ["APPROVED", "approved", "active", "draft"].includes(String(row.status || ""))).length,
+    pendingCount: rows.filter((row) => { const s = String(row.status || "").toLowerCase(); return s.includes("pending") || s.includes("draft") || s.includes("submitted"); }).length,
+  }), [rows]);
+
+  const actionsColumn = {
+    key: "id", header: "Actions",
+    render: (_value: unknown, row: Record<string, unknown>) => {
+      const status = String(row.status || "").toUpperCase();
+      const canApprove = !["APPROVED", "PAID", "PARTIAL", "CANCELLED"].includes(status);
+      return (
+        <div className="flex items-center gap-2">
+          {canApprove && (
+            <button onClick={() => handleApprove(row)} title="Approve" className="p-1.5 rounded-lg bg-green-50 hover:bg-green-100 text-green-600"><CheckCircle className="w-3.5 h-3.5" /></button>
+          )}
+          <button onClick={() => openEdit(row)} title="Edit" className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
+          <button onClick={() => handleDelete(row)} title="Delete" className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
+        </div>
+      );
+    },
+  };
 
   const tableColumns = mode === "bill-invoice" || mode === "vendor-bills"
     ? [
@@ -101,6 +168,18 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
         { key: "billDate", header: "Bill Date", render: (value: unknown) => value ? formatDate(String(value)) : "-" },
         { key: "status", header: "Status" },
       ]
+    : canCreate
+    ? [
+        { key: "billingNo", header: "Billing No", render: (value: unknown) => String(value ?? "-") },
+        { key: "title", header: "Title", render: (value: unknown) => String(value ?? "-") },
+        { key: "project", header: "Project", render: (value: unknown) => String((value as { name?: string } | null)?.name ?? "-") },
+        { key: "billedAmount", header: "Billed", render: (value: unknown) => formatCurrency(Number(value || 0)) },
+        { key: "paidAmount", header: "Paid", render: (value: unknown) => formatCurrency(Number(value || 0)) },
+        { key: "dueAmount", header: "Due", render: (value: unknown) => formatCurrency(Number(value || 0)) },
+        { key: "billingDate", header: "Billing Date", render: (value: unknown) => value ? formatDate(String(value)) : "-" },
+        { key: "status", header: "Status", render: (value: unknown) => String(value ?? "-") },
+        actionsColumn,
+      ]
     : Object.keys(rows[0] || {}).slice(0, 7).map((key) => ({
         key,
         header: key.replace(/([A-Z])/g, " $1").trim(),
@@ -119,12 +198,12 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Records" value={rows.length} icon={FileText} iconColor="text-blue-600" iconBg="bg-blue-50" />
         <StatCard title="Total Amount" value={formatCurrency(totalAmount)} icon={FileText} iconColor="text-green-600" iconBg="bg-green-50" />
-        <StatCard title="Approved/Active" value={rows.filter((row) => ["APPROVED", "approved", "active", "draft"].includes(String(row.status || ""))).length} icon={FileText} iconColor="text-amber-600" iconBg="bg-amber-50" />
-        <StatCard title="Pending" value={rows.filter((row) => String(row.status || "").toLowerCase().includes("pending") || String(row.status || "").toLowerCase().includes("draft")).length} icon={FileText} iconColor="text-purple-600" iconBg="bg-purple-50" />
+        <StatCard title="Approved/Active" value={approvedCount} icon={FileText} iconColor="text-amber-600" iconBg="bg-amber-50" />
+        <StatCard title="Pending" value={pendingCount} icon={FileText} iconColor="text-purple-600" iconBg="bg-purple-50" />
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between"><CardTitle>{title} Register</CardTitle>{canCreate && <button onClick={() => setShowCreate(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" /> Create Bill</button>}</CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between"><CardTitle>{title} Register</CardTitle>{canCreate && <button onClick={() => { setEditId(null); setForm({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" }); setShowCreate(true); }} className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" /> Create Bill</button>}</CardHeader>
         <CardContent className="p-0">
           {loading ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
@@ -140,10 +219,10 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h3 className="text-base font-semibold text-gray-900">Create Bill</h3>
-              <button onClick={() => setShowCreate(false)}><X className="w-5 h-5 text-gray-400" /></button>
+              <h3 className="text-base font-semibold text-gray-900">{editId ? "Edit Bill" : "Create Bill"}</h3>
+              <button onClick={closeModal}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
-            <form onSubmit={handleCreate} className="p-6 space-y-3">
+            <form onSubmit={handleSubmit} className="p-6 space-y-3">
               <input required placeholder="Bill title *" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
               <select value={form.projectId} onChange={(e) => setForm({ ...form, projectId: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
                 <option value="">— Project (optional) —</option>
@@ -156,8 +235,8 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
               </div>
               <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm border border-gray-200 rounded-lg">Cancel</button>
-                <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white rounded-lg font-medium flex items-center gap-2">{saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Create Bill</button>
+                  <button type="button" onClick={closeModal} className="px-4 py-2 text-sm border border-gray-200 rounded-lg">Cancel</button>
+                <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white rounded-lg font-medium flex items-center gap-2">{saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {editId ? "Update Bill" : "Create Bill"}</button>
               </div>
             </form>
           </div>

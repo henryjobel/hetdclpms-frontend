@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
@@ -12,9 +12,10 @@ interface BookingOption {
   id: string;
   bookingNo: string;
   customerName: string;
-  project: { name: string };
+  status?: string;
+  project: { id?: string; name: string };
   projectId: string;
-  unit: { unitNo: string; type: string };
+  unit: { id?: string; unitNo: string; type: string };
   unitId: string;
 }
 
@@ -33,8 +34,9 @@ interface Sale {
   dueAmount: number;
   status: string;
   remarks?: string;
-  project: { name: string };
-  unit: { unitNo: string; type: string };
+  booking?: { id?: string } | null;
+  project: { id?: string; name: string };
+  unit: { id?: string; unitNo: string; type: string };
 }
 
 const defaultForm = {
@@ -55,7 +57,9 @@ export default function RealEstateSalesPage() {
     try {
       const [sr, br] = await Promise.all([realEstateApi.getSales(), realEstateApi.getBookings()]);
       setSales(sr.data.data || []);
-      setBookings((br.data.data || []).filter((item: BookingOption & { status: string }) => item.status === "ACTIVE"));
+      // Keep ALL bookings: a converted sale's booking is no longer ACTIVE,
+      // so filtering here made Edit Sale unable to preselect it.
+      setBookings(br.data.data || []);
     } finally {
       setLoading(false);
     }
@@ -71,10 +75,16 @@ export default function RealEstateSalesPage() {
 
   function openEdit(sale: Sale) {
     setEditId(sale.id);
+    const unitId = sale.unitId || sale.unit?.id || "";
+    const bookingId =
+      sale.bookingId ||
+      sale.booking?.id ||
+      bookings.find((b) => unitId && (b.unitId || b.unit?.id) === unitId)?.id ||
+      "";
     setForm({
-      bookingId: sale.bookingId || "",
-      projectId: sale.projectId || "",
-      unitId: sale.unitId || "",
+      bookingId,
+      projectId: sale.projectId || sale.project?.id || "",
+      unitId,
       customerName: sale.customerName || "",
       customerPhone: sale.customerPhone || "",
       customerEmail: sale.customerEmail || "",
@@ -88,14 +98,23 @@ export default function RealEstateSalesPage() {
 
   function handleBookingSelect(id: string) {
     const booking = bookings.find((item) => item.id === id);
-    setForm({
-      ...form,
+    setForm((prev) => ({
+      ...prev,
       bookingId: id,
-      projectId: booking?.projectId || "",
-      unitId: booking?.unitId || "",
-      customerName: booking?.customerName || "",
-    });
+      // Clearing the dropdown while editing must not wipe the sale's
+      // project/unit/customer.
+      projectId: booking?.projectId || booking?.project?.id || prev.projectId,
+      unitId: booking?.unitId || booking?.unit?.id || prev.unitId,
+      customerName: booking?.customerName || prev.customerName,
+    }));
   }
+
+  // New Sale: ACTIVE bookings only. Edit Sale: also include the sale's own
+  // booking (usually converted) so the dropdown can preselect it.
+  const bookingOptions = useMemo(
+    () => bookings.filter((b) => b.status === "ACTIVE" || (editId && b.id === form.bookingId)),
+    [bookings, editId, form.bookingId]
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -103,6 +122,9 @@ export default function RealEstateSalesPage() {
     try {
       const payload = {
         ...form,
+        bookingId: form.bookingId || undefined,
+        projectId: form.projectId || undefined,
+        unitId: form.unitId || undefined,
         saleDate: form.saleDate ? new Date(form.saleDate).toISOString() : undefined,
         saleAmount: parseFloat(form.saleAmount) || 0,
         paidAmount: parseFloat(form.paidAmount) || 0,
@@ -111,6 +133,8 @@ export default function RealEstateSalesPage() {
       else await realEstateApi.createSale(payload);
       closeModal();
       await fetchAll();
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to save sale", "error");
     } finally {
       setSaving(false);
     }
@@ -131,8 +155,8 @@ export default function RealEstateSalesPage() {
     showToast("Installment plan created in Accounts > Installments", "success");
   }
 
-  const totalSales = sales.reduce((sum, item) => sum + item.saleAmount, 0);
-  const totalDue = sales.reduce((sum, item) => sum + item.dueAmount, 0);
+  const totalSales = useMemo(() => sales.reduce((sum, item) => sum + item.saleAmount, 0), [sales]);
+  const totalDue = useMemo(() => sales.reduce((sum, item) => sum + item.dueAmount, 0), [sales]);
 
   return (
     <MainLayout title="Flat / Land Sales" subtitle="Convert bookings into final property sales">
@@ -196,7 +220,7 @@ export default function RealEstateSalesPage() {
                   <label className="block text-xs font-medium text-gray-700 mb-1">From Booking *</label>
                   <select required={!editId} value={form.bookingId} onChange={(e) => handleBookingSelect(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
                     <option value="">Select booking</option>
-                    {bookings.map((b) => <option key={b.id} value={b.id}>{b.bookingNo} - {b.customerName} - {b.unit.unitNo}</option>)}
+                    {bookingOptions.map((b) => <option key={b.id} value={b.id}>{b.bookingNo} - {b.customerName} - {b.unit.unitNo}{b.status && b.status !== "ACTIVE" ? ` (${b.status})` : ""}</option>)}
                   </select>
                 </div>
                 <div>

@@ -4,7 +4,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { realEstateApi, projectsApi } from "@/lib/api";
-import { confirmAction } from "@/lib/feedback";
+import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
 import { Plus, Loader2, X, Pencil, Trash2 } from "lucide-react";
 
@@ -17,13 +17,18 @@ interface UnitRow {
   size?: number;
   sizeUnit?: string;
   price: number;
-  project: { name: string };
-  block?: { name: string } | null;
-  road?: { name: string } | null;
+  projectId?: string;
+  blockId?: string | null;
+  roadId?: string | null;
+  facing?: string | null;
+  description?: string | null;
+  project: { id?: string; name: string };
+  block?: { id?: string; name: string } | null;
+  road?: { id?: string; name: string } | null;
 }
 
 const defaultForm = {
-  projectId: "", unitNo: "", type: "FLAT", status: "AVAILABLE", size: "", sizeUnit: "SFT", price: "", facing: "", description: "",
+  projectId: "", blockId: "", roadId: "", unitNo: "", type: "FLAT", status: "AVAILABLE", size: "", sizeUnit: "SFT", price: "", facing: "", description: "",
 };
 
 export default function RealEstateUnitsPage() {
@@ -35,11 +40,15 @@ export default function RealEstateUnitsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  async function fetchUnits() {
+    const ur = await realEstateApi.getUnits();
+    setUnits(ur.data.data || []);
+  }
+
   async function fetchAll() {
     try {
-      const [pr, ur] = await Promise.all([projectsApi.getAll(), realEstateApi.getUnits()]);
+      const [pr] = await Promise.all([projectsApi.getAll(), fetchUnits()]);
       setProjects(pr.data.data || []);
-      setUnits(ur.data.data || []);
     } finally {
       setLoading(false);
     }
@@ -56,15 +65,19 @@ export default function RealEstateUnitsPage() {
   function openEdit(unit: UnitRow) {
     setEditId(unit.id);
     setForm({
-      projectId: projects.find((p) => p.name === unit.project.name)?.id || "",
+      // Prefer the unit's own projectId; name match is only a fallback
+      // (duplicate/renamed projects made the old lookup pick wrong/none).
+      projectId: unit.projectId || unit.project?.id || projects.find((p) => p.name === unit.project.name)?.id || "",
+      blockId: unit.blockId || unit.block?.id || "",
+      roadId: unit.roadId || unit.road?.id || "",
       unitNo: unit.unitNo,
       type: unit.type,
       status: unit.status,
       size: unit.size ? String(unit.size) : "",
       sizeUnit: unit.sizeUnit || "SFT",
       price: String(unit.price),
-      facing: "",
-      description: "",
+      facing: unit.facing || "",
+      description: unit.description || "",
     });
     setShowModal(true);
   }
@@ -72,16 +85,28 @@ export default function RealEstateUnitsPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    // Explicit payload: projectId must be sent on edit too, and
+    // block/road/facing/description are preserved instead of wiped.
     const payload = {
-      ...form,
+      projectId: form.projectId,
+      blockId: form.blockId || undefined,
+      roadId: form.roadId || undefined,
+      unitNo: form.unitNo,
+      type: form.type,
+      status: form.status,
       size: form.size ? parseFloat(form.size) : undefined,
+      sizeUnit: form.sizeUnit || undefined,
       price: parseFloat(form.price) || 0,
+      facing: form.facing || undefined,
+      description: form.description || undefined,
     };
     try {
       if (editId) await realEstateApi.updateUnit(editId, payload);
       else await realEstateApi.createUnit(payload);
       closeModal();
-      await fetchAll();
+      await fetchUnits();
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to save unit", "error");
     } finally {
       setSaving(false);
     }
@@ -90,7 +115,7 @@ export default function RealEstateUnitsPage() {
   async function handleDelete(id: string) {
     if (!(await confirmAction("Delete this unit?"))) return;
     await realEstateApi.deleteUnit(id);
-    await fetchAll();
+    await fetchUnits();
   }
 
   return (

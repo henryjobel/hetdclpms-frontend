@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { projectsApi, accountsApi } from "@/lib/api";
@@ -23,10 +23,15 @@ interface PLData {
 }
 
 interface BudgetRow {
+  id: string;
   name: string;
+  // Chart values in lakh (2dp); raw* are exact taka for totals/% calc.
   Budget: number;
   Expense: number;
   Income: number;
+  rawBudget: number;
+  rawExpense: number;
+  rawIncome: number;
   status: string;
   variance: number;
 }
@@ -40,22 +45,29 @@ export default function BudgetPage() {
       try {
         const pr = await projectsApi.getAll();
         const projects: Project[] = pr.data.data || [];
-        const top = projects.slice(0, 8);
+        // All projects (not just first 8) so totals/utilization are complete.
         const plResults = await Promise.allSettled(
-          top.map((p) => accountsApi.getProfitLoss({ projectId: p.id }))
+          projects.map((p) => accountsApi.getProfitLoss({ projectId: p.id }))
         );
-        const data = top.map((p, i) => {
+        const data = projects.map((p, i) => {
           const r = plResults[i];
           const d: PLData = r.status === "fulfilled" ? (r.value.data.data || r.value.data || {}) : {};
           const inc = d.totalIncome ?? 0;
           const exp = d.totalExpense ?? 0;
+          const budget = Number(p.budget) || 0;
           return {
+            id: p.id,
             name: p.name.split(" ").slice(0, 2).join(" "),
-            Budget: Math.round(p.budget / 100000),
-            Expense: Math.round(exp / 100000),
-            Income: Math.round(inc / 100000),
+            // Was Math.round(x/100000): small amounts became 0 and e.g.
+            // 9.5 lakh expense became 10, skewing utilization %.
+            Budget: Math.round((budget / 100000) * 100) / 100,
+            Expense: Math.round((exp / 100000) * 100) / 100,
+            Income: Math.round((inc / 100000) * 100) / 100,
+            rawBudget: budget,
+            rawExpense: exp,
+            rawIncome: inc,
             status: p.status,
-            variance: p.budget - exp,
+            variance: budget - exp,
           };
         });
         setRows(data);
@@ -68,10 +80,17 @@ export default function BudgetPage() {
     load();
   }, []);
 
-  const totalBudget = rows.reduce((a, r) => a + r.Budget * 100000, 0);
-  const totalExpense = rows.reduce((a, r) => a + r.Expense * 100000, 0);
-  const totalIncome = rows.reduce((a, r) => a + r.Income * 100000, 0);
-  const utilized = totalBudget > 0 ? ((totalExpense / totalBudget) * 100).toFixed(1) : "0.0";
+  const { totalBudget, totalExpense, totalIncome, utilized, chartRows } = useMemo(() => {
+    const tb = rows.reduce((a, r) => a + r.rawBudget, 0);
+    const te = rows.reduce((a, r) => a + r.rawExpense, 0);
+    return {
+      totalBudget: tb,
+      totalExpense: te,
+      totalIncome: rows.reduce((a, r) => a + r.rawIncome, 0),
+      utilized: tb > 0 ? ((te / tb) * 100).toFixed(1) : "0.0",
+      chartRows: rows.slice(0, 8),
+    };
+  }, [rows]);
 
   return (
     <MainLayout title="Project Budget" subtitle="Budget allocation and expenditure analysis">
@@ -105,7 +124,7 @@ export default function BudgetPage() {
                 <p className="text-sm text-gray-400 py-10 text-center">No project data available</p>
               ) : (
                 <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={rows}>
+                  <BarChart data={chartRows}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                     <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#94a3b8" }} />
                     <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
@@ -137,13 +156,14 @@ export default function BudgetPage() {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {rows.map((r) => {
-                      const util = r.Budget > 0 ? Math.min(100, Math.round((r.Expense / r.Budget) * 100)) : 0;
+                      const utilRaw = r.rawBudget > 0 ? (r.rawExpense / r.rawBudget) * 100 : 0;
+                      const util = Math.min(100, utilRaw);
                       return (
-                        <tr key={r.name} className="hover:bg-gray-50">
+                        <tr key={r.id} className="hover:bg-gray-50">
                           <td className="px-4 py-3 font-medium text-gray-800">{r.name}</td>
-                          <td className="px-4 py-3 text-right text-gray-700">{formatCurrency(r.Budget * 100000)}</td>
-                          <td className="px-4 py-3 text-right text-amber-600">{formatCurrency(r.Expense * 100000)}</td>
-                          <td className="px-4 py-3 text-right text-emerald-600">{formatCurrency(r.Income * 100000)}</td>
+                          <td className="px-4 py-3 text-right text-gray-700">{formatCurrency(r.rawBudget)}</td>
+                          <td className="px-4 py-3 text-right text-amber-600">{formatCurrency(r.rawExpense)}</td>
+                          <td className="px-4 py-3 text-right text-emerald-600">{formatCurrency(r.rawIncome)}</td>
                           <td className={`px-4 py-3 text-right font-medium ${r.variance >= 0 ? "text-emerald-600" : "text-red-600"}`}>
                             {r.variance >= 0 ? "+" : ""}{formatCurrency(r.variance)}
                           </td>
@@ -153,7 +173,7 @@ export default function BudgetPage() {
                                 <div className={`h-1.5 rounded-full ${util > 90 ? "bg-red-500" : util > 70 ? "bg-amber-500" : "bg-emerald-500"}`}
                                   style={{ width: `${util}%` }} />
                               </div>
-                              <span className="text-xs text-gray-500 w-8">{util}%</span>
+                              <span className="text-xs text-gray-500 w-12">{utilRaw.toFixed(1)}%</span>
                             </div>
                           </td>
                         </tr>
