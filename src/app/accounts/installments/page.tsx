@@ -45,7 +45,7 @@ export default function InstallmentsPage() {
   const [error, setError] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [collectTarget, setCollectTarget] = useState<{ inst: Installment; scheduleId: string; remaining: number } | null>(null);
+  const [collectTarget, setCollectTarget] = useState<{ inst: Installment; scheduleId: string | null; remaining: number } | null>(null);
   const [collectAmount, setCollectAmount] = useState("");
   const [collecting, setCollecting] = useState(false);
   const [collectError, setCollectError] = useState("");
@@ -106,14 +106,19 @@ export default function InstallmentsPage() {
   }
 
   function openCollect(inst: Installment) {
+    // Always open the modal: live data may have uppercase statuses, string
+    // amounts, or a plan whose schedule rows are missing. Previously any of
+    // those made Collect appear to do nothing.
     const next = [...(inst.schedule || [])]
       .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
-      .find((x) => x.status !== "paid" && x.amount - (x.paidAmount || 0) > 0);
-    if (!next) { showToast("No due installment", "info"); return; }
-    const remaining = next.amount - (next.paidAmount || 0);
-    setCollectTarget({ inst, scheduleId: next.id, remaining });
-    setCollectAmount(String(remaining));
-    setCollectError("");
+      .find((x) => String(x.status || "").toLowerCase() !== "paid" && Number(x.amount) - Number(x.paidAmount || 0) > 0);
+    const totalDue = Math.max(Number(inst.totalAmount) - Number(inst.paid || 0), 0);
+    const remaining = next ? Number(next.amount) - Number(next.paidAmount || 0) : totalDue;
+    setCollectTarget({ inst, scheduleId: next?.id ?? null, remaining });
+    setCollectAmount(remaining > 0 ? String(remaining) : "");
+    setCollectError(next ? "" : totalDue > 0
+      ? "This plan has no open schedule entry. Delete and recreate the plan, or collect from the sale."
+      : "No due amount on this plan.");
   }
 
   async function handleCollect(e: React.FormEvent) {
@@ -122,6 +127,7 @@ export default function InstallmentsPage() {
     const amount = Number(collectAmount);
     if (!Number.isFinite(amount) || amount <= 0) { setCollectError("Enter an amount greater than zero"); return; }
     if (amount > collectTarget.remaining) { setCollectError(`Amount exceeds due ৳${formatNumber(collectTarget.remaining)}`); return; }
+    if (!collectTarget.scheduleId) { setCollectError("No open schedule entry to collect against."); return; }
     setCollecting(true);
     setCollectError("");
     try {
@@ -210,7 +216,7 @@ export default function InstallmentsPage() {
                 { key: "status", header: "Status", render: (v) => <Badge variant={statusVariant[v as string] ?? "default"}>{(v as string).toLowerCase()}</Badge> },
                 { key: "id", header: "Actions", render: (v) => (
                   <span className="flex gap-1">
-                    <button onClick={() => { const inst = installments.find((x) => x.id === v); if (inst) openCollect(inst); }} className="px-2 py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 text-xs font-medium">Collect</button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); const inst = installments.find((x) => String(x.id) === String(v)); if (inst) openCollect(inst); }} className="px-2 py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 text-xs font-medium cursor-pointer">Collect</button>
                     <button onClick={() => setDeleteId(v as string)} className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -223,7 +229,7 @@ export default function InstallmentsPage() {
       </Card>
 
       {collectTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-base font-semibold text-gray-900">Collect Installment</h3>
