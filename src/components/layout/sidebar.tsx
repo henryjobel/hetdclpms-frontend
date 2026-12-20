@@ -329,7 +329,7 @@ function SidebarItem({ item, level = 0, activeHref }: SidebarItemProps) {
           className={cn(
             "w-full min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
             activeBranch
-              ? "bg-amber-50 text-amber-800 shadow-sm ring-1 ring-amber-100 hover:bg-amber-50 hover:text-amber-800"
+              ? "text-amber-700 hover:bg-gray-100 hover:text-amber-800"
               : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
           )}
         >

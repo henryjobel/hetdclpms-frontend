@@ -63,7 +63,7 @@ export default function ProjectsPage() {
     }
   }
 
-  useEffect(() => { fetchProjects(); }, []);
+  useEffect(() => { fetchProjects(); if (new URLSearchParams(window.location.search).get("new") === "1") setShowModal(true); }, []);
 
   function closeModal() {
     setShowModal(false);

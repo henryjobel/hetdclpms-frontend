@@ -153,7 +153,7 @@ function getChildLinks(items: NavChild[] = []): Array<{ label: string; href: str
 }
 
 const EXTRA_LINKS = [
-  { label: "Add Project / New Project", href: "/projects", group: "Projects" },
+  { label: "Add Project / New Project", href: "/projects?new=1", group: "Projects" },
   { label: "All Projects", href: "/projects", group: "Projects" },
   { label: "Dashboard", href: "/", group: "Home" },
   { label: "Vouchers", href: "/accounts/vouchers", group: "Accounts" },
@@ -311,7 +311,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
     ? MODULE_LINKS.filter((item) => {
         const haystack = `${item.group} ${item.label}`.toLowerCase();
         return searchQuery.split(/\s+/).every((token) => haystack.includes(token));
-      }).slice(0, 8)
+      }).filter((item, i, arr) => arr.findIndex((x) => x.label === item.label && x.href === item.href) === i).slice(0, 8)
     : [];
 
   useEffect(() => {
@@ -355,16 +355,16 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
                   if (e.key === "Escape") setSearch("");
                 }}
                 placeholder="Search Modules..."
-                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-40 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-violet-400"
               />
               {searchQuery && (
-                <div className="absolute right-0 top-full mt-1 w-64 bg-white border border-gray-100 rounded-lg shadow-lg py-1 z-50">
+                <div className="absolute right-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-xl py-1 z-[100]">
                   {searchResults.length === 0 && (
                     <p className="px-3 py-2 text-sm text-gray-400">No module found for “{search.trim()}”</p>
                   )}
                   {searchResults.map((item) => (
                     <Link
-                      key={`${item.group}-${item.href}`}
+                      key={`${item.group}-${item.label}-${item.href}`}
                       href={item.href}
                       onClick={() => setSearch("")}
                       className="block px-3 py-2 hover:bg-violet-50"

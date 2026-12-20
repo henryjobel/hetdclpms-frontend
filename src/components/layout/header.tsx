@@ -1,6 +1,7 @@
 "use client";
 import { Bell, LogOut } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { ModuleSearch } from "./module-search";
 
 interface HeaderProps {
   title: string;
@@ -17,6 +18,7 @@ export function Header({ title, subtitle }: HeaderProps) {
         {subtitle && <p className="text-sm text-gray-500 mt-0.5">{subtitle}</p>}
       </div>
       <div className="flex items-center gap-3">
+        <ModuleSearch />
         {/* Notifications */}
         <button className="relative p-2 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors">
           <Bell className="w-5 h-5" />
