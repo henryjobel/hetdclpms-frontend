@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +42,9 @@ const defaultForm = {
   totalUnits: "", description: "",
 };
 
-export default function ProjectsPage() {
+function ProjectsPageInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -63,10 +66,15 @@ export default function ProjectsPage() {
     }
   }
 
-  useEffect(() => { fetchProjects(); if (new URLSearchParams(window.location.search).get("new") === "1") setShowModal(true); }, []);
+  useEffect(() => { fetchProjects(); }, []);
+  // React to ?new=1 on every navigation (search click while already on /projects does not remount)
+  useEffect(() => {
+    if (searchParams.get("new") === "1") { setEditId(null); setForm(defaultForm); setError(""); setShowModal(true); }
+  }, [searchParams]);
 
   function closeModal() {
     setShowModal(false);
+    if (searchParams.get("new") === "1") router.replace("/projects", { scroll: false });
     setForm(defaultForm);
     setEditId(null);
     setError("");
@@ -89,12 +97,12 @@ export default function ProjectsPage() {
     setShowModal(true);
   }
 
-  const filtered = projects.filter((p) => {
+  const filtered = useMemo(() => projects.filter((p) => {
     const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.location.toLowerCase().includes(search.toLowerCase());
     const matchFilter = filter === "all" || p.status === filter;
     return matchSearch && matchFilter;
-  });
+  }), [projects, search, filter]);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -333,5 +341,13 @@ export default function ProjectsPage() {
         </div>
       )}
     </MainLayout>
+  );
+}
+
+export default function ProjectsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProjectsPageInner />
+    </Suspense>
   );
 }
