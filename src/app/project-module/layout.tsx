@@ -152,12 +152,27 @@ function getChildLinks(items: NavChild[] = []): Array<{ label: string; href: str
   });
 }
 
-const MODULE_LINKS = NAV_ITEMS.flatMap((item) =>
-  getChildLinks(item.children).map((child) => ({
-    ...child,
-    group: item.label,
-  }))
-);
+const EXTRA_LINKS = [
+  { label: "Add Project / New Project", href: "/projects", group: "Projects" },
+  { label: "All Projects", href: "/projects", group: "Projects" },
+  { label: "Dashboard", href: "/", group: "Home" },
+  { label: "Vouchers", href: "/accounts/vouchers", group: "Accounts" },
+  { label: "Collect Installment", href: "/accounts/installments", group: "Accounts" },
+  { label: "Create Bill / Period Billing", href: "/billing/period", group: "Billing" },
+  { label: "Assets", href: "/assets", group: "Assets" },
+  { label: "Inventory / Stock", href: "/inventory", group: "Inventory" },
+  { label: "Reports", href: "/reports", group: "Reports" },
+];
+
+const MODULE_LINKS = [
+  ...EXTRA_LINKS,
+  ...NAV_ITEMS.flatMap((item) =>
+    getChildLinks(item.children).map((child) => ({
+      ...child,
+      group: item.label,
+    }))
+  ),
+];
 
 function hasActiveChild(items: NavChild[] | undefined, pathname: string): boolean {
   return Boolean(items?.some((item) => {
@@ -291,8 +306,12 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = useState("");
-  const searchResults = search.trim()
-    ? MODULE_LINKS.filter((item) => `${item.group} ${item.label}`.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 8)
+  const searchQuery = search.trim().toLowerCase();
+  const searchResults = searchQuery
+    ? MODULE_LINKS.filter((item) => {
+        const haystack = `${item.group} ${item.label}`.toLowerCase();
+        return searchQuery.split(/\s+/).every((token) => haystack.includes(token));
+      }).slice(0, 8)
     : [];
 
   useEffect(() => {
@@ -331,11 +350,18 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && searchResults[0]) { router.push(searchResults[0].href); setSearch(""); }
+                  if (e.key === "Escape") setSearch("");
+                }}
                 placeholder="Search Modules..."
                 className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-40 focus:outline-none focus:ring-2 focus:ring-violet-400"
               />
-              {searchResults.length > 0 && (
+              {searchQuery && (
                 <div className="absolute right-0 top-full mt-1 w-64 bg-white border border-gray-100 rounded-lg shadow-lg py-1 z-50">
+                  {searchResults.length === 0 && (
+                    <p className="px-3 py-2 text-sm text-gray-400">No module found for “{search.trim()}”</p>
+                  )}
                   {searchResults.map((item) => (
                     <Link
                       key={`${item.group}-${item.href}`}

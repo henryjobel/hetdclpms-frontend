@@ -48,6 +48,7 @@ export default function AssetsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(defaultForm);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function fetchAll() {
     try {
@@ -89,6 +90,11 @@ export default function AssetsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const purchaseValue = parseFloat(form.purchaseValue) || 0;
+    const currentValue = parseFloat(form.currentValue) || 0;
+    if (purchaseValue < 0 || currentValue < 0) { setError("Asset values cannot be negative."); return; }
+    if (currentValue > purchaseValue) { setError("Current value cannot exceed purchase value."); return; }
+    setError("");
     setSaving(true);
     try {
       const payload = {
@@ -102,6 +108,8 @@ export default function AssetsPage() {
       else await operationsApi.createAsset(payload);
       closeModal();
       fetchAll();
+    } catch (err: unknown) {
+      setError((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to save asset");
     } finally {
       setSaving(false);
     }
@@ -142,7 +150,7 @@ export default function AssetsPage() {
                 { key: "project", header: "Project", render: (_v, row) => (row as unknown as AssetRow).project?.name || "-" },
                 { key: "purchaseDate", header: "Purchase Date", render: (v) => v ? formatDate(v as string) : "-" },
                 { key: "purchaseValue", header: "Purchase Value", render: (v) => formatCurrency(v as number) },
-                { key: "currentValue", header: "Current Value", render: (v) => formatCurrency(v as number) },
+                { key: "currentValue", header: "Current Value", render: (v) => <span className={(v as number) < 0 ? "text-red-600 font-medium" : undefined}>{formatCurrency(v as number)}{(v as number) < 0 ? " (invalid)" : ""}</span> },
                 { key: "status", header: "Status", render: (v) => <Badge variant={v === "DISPOSED" ? "danger" : v === "UNDER_MAINTENANCE" ? "warning" : "success"}>{v as string}</Badge> },
                 { key: "id", header: "Actions", render: (v, row) => (
                   <div className="flex items-center gap-2">
@@ -164,6 +172,7 @@ export default function AssetsPage() {
               <button onClick={closeModal}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
               <div className="grid grid-cols-2 gap-3">
                 <input required placeholder="Asset Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 <input required placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
@@ -176,8 +185,8 @@ export default function AssetsPage() {
                 </select>
                 <input type="date" value={form.purchaseDate} onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 <input placeholder="Serial No" value={form.serialNo} onChange={(e) => setForm({ ...form, serialNo: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
-                <input placeholder="Purchase Value" value={form.purchaseValue} onChange={(e) => setForm({ ...form, purchaseValue: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
-                <input placeholder="Current Value" value={form.currentValue} onChange={(e) => setForm({ ...form, currentValue: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                <input type="number" min="0" step="any" placeholder="Purchase Value" value={form.purchaseValue} onChange={(e) => setForm({ ...form, purchaseValue: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                <input type="number" min="0" step="any" placeholder="Current Value" value={form.currentValue} onChange={(e) => setForm({ ...form, currentValue: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 <input placeholder="Location" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className="col-span-2 w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 <input placeholder="Remarks" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} className="col-span-2 w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
               </div>

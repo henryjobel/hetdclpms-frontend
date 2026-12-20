@@ -152,7 +152,7 @@ export default function ProjectsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Total Projects" value={projects.length} icon={Building2} iconColor="text-blue-600" iconBg="bg-blue-50" />
-        <StatCard title="Running" value={projects.filter((p) => p.status === "ACTIVE").length} icon={TrendingUp} iconColor="text-green-600" iconBg="bg-green-50" />
+        <StatCard title="Active" value={projects.filter((p) => p.status === "ACTIVE").length} icon={TrendingUp} iconColor="text-green-600" iconBg="bg-green-50" />
         <StatCard title="Completed" value={projects.filter((p) => p.status === "COMPLETED").length} icon={CheckCircle} iconColor="text-gray-600" iconBg="bg-gray-100" />
         <StatCard
           title="Total Budget"
@@ -175,7 +175,7 @@ export default function ProjectsPage() {
               <select value={filter} onChange={(e) => setFilter(e.target.value)}
                 className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
                 <option value="all">All Status</option>
-                <option value="ACTIVE">Running</option>
+                <option value="ACTIVE">Active</option>
                 <option value="PLANNING">Planning</option>
                 <option value="COMPLETED">Completed</option>
                 <option value="ON_HOLD">On Hold</option>
@@ -211,7 +211,7 @@ export default function ProjectsPage() {
                 </div>
                 <div className="flex items-center gap-2 mb-4">
                   <span className="text-xs bg-gray-100 text-gray-600 rounded px-2 py-0.5">{p.type}</span>
-                  <span className="text-xs text-gray-400">Manager: {p.manager.split(" ").slice(-1)[0]}</span>
+                  <span className="text-xs text-gray-400">Manager: {p.manager}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-3 mb-3">
                   <div className="bg-gray-50 rounded-lg p-2.5">

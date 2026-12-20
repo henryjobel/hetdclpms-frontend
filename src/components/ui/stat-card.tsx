@@ -1,5 +1,6 @@
 import { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface StatCardProps {
   title: string;
@@ -10,6 +11,7 @@ interface StatCardProps {
   iconBg?: string;
   trend?: { value: number; label: string };
   className?: string;
+  loading?: boolean;
 }
 
 export function StatCard({
@@ -21,7 +23,9 @@ export function StatCard({
   iconBg = "bg-blue-50",
   trend,
   className,
+  loading = false,
 }: StatCardProps) {
+  if (loading) return (<div className={cn("bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex items-start gap-4", className)} role="status" aria-label={`Loading ${title}`}><Skeleton className="h-12 w-12 rounded-xl" /><div className="flex-1 space-y-2"><p className="text-sm text-gray-500 font-medium truncate">{title}</p><Skeleton className="h-7 w-20" /><Skeleton className="h-3 w-32" /></div></div>);
   return (
     <div className={cn("bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex items-start gap-4", className)}>
       <div className={cn("p-3 rounded-xl flex-shrink-0", iconBg)}>

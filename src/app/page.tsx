@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { DataTable } from "@/components/ui/data-table";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { formatCurrency, formatNumber } from "@/lib/utils";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants";
 import { accountsApi, projectsApi, inventoryApi } from "@/lib/api";
@@ -71,12 +72,15 @@ export default function DashboardPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [lowStock, setLowStock] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    accountsApi.getDashboardSummary().then((r) => setStats(r.data.data)).catch(() => {});
-    projectsApi.getAll({ limit: "10" }).then((r) => setProjects(r.data.data || [])).catch(() => {});
-    accountsApi.getVouchers({ limit: "5" } as Record<string, string>).then((r) => setVouchers((r.data.data || []).slice(0, 5))).catch(() => {});
-    inventoryApi.getProducts({ lowStock: "true" }).then((r) => setLowStock(r.data.data || [])).catch(() => {});
+    Promise.allSettled([
+      accountsApi.getDashboardSummary().then((r) => setStats(r.data.data)),
+      projectsApi.getAll({ limit: "10" }).then((r) => setProjects(r.data.data || [])),
+      accountsApi.getVouchers({ limit: "5" } as Record<string, string>).then((r) => setVouchers((r.data.data || []).slice(0, 5))),
+      inventoryApi.getProducts({ lowStock: "true" }).then((r) => setLowStock(r.data.data || [])),
+    ]).finally(() => setLoading(false));
   }, []);
 
   const activeProjects = projects.filter((p) => p.status === "ACTIVE");
@@ -86,25 +90,25 @@ export default function DashboardPage() {
     <MainLayout title="Dashboard" subtitle="Real Estate & Construction ERP Overview">
       {/* Stats Row 1 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
+        <StatCard loading={loading}
           title="Total Projects"
           value={stats?.totalProjects ?? "—"}
-          subtitle={`${stats?.runningProjects ?? 0} Running · ${stats?.completedProjects ?? 0} Completed`}
+          subtitle={`${stats?.runningProjects ?? 0} Active · ${stats?.completedProjects ?? 0} Completed`}
           icon={Building2} iconColor="text-blue-600" iconBg="bg-blue-50"
         />
-        <StatCard
+        <StatCard loading={loading}
           title="Total Budget"
           value={stats ? `৳${formatNumber(stats.totalBudget)}` : "—"}
           subtitle="Across all projects"
           icon={DollarSign} iconColor="text-purple-600" iconBg="bg-purple-50"
         />
-        <StatCard
+        <StatCard loading={loading}
           title="Total Income"
           value={stats ? `৳${formatNumber(stats.totalIncome)}` : "—"}
           subtitle="All project income"
           icon={TrendingUp} iconColor="text-green-600" iconBg="bg-green-50"
         />
-        <StatCard
+        <StatCard loading={loading}
           title="Total Expense"
           value={stats ? `৳${formatNumber(stats.totalExpense)}` : "—"}
           subtitle="All project expenses"
@@ -114,25 +118,25 @@ export default function DashboardPage() {
 
       {/* Stats Row 2 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard
+        <StatCard loading={loading}
           title="Net Profit"
           value={stats ? `৳${formatNumber(stats.totalProfit)}` : "—"}
           subtitle="Income minus Expense"
           icon={TrendingUp} iconColor="text-emerald-600" iconBg="bg-emerald-50"
         />
-        <StatCard
+        <StatCard loading={loading}
           title="Accounts Payable"
           value={stats ? `৳${formatNumber(stats.accountsPayable)}` : "—"}
           subtitle="To suppliers/contractors"
           icon={CreditCard} iconColor="text-orange-600" iconBg="bg-orange-50"
         />
-        <StatCard
+        <StatCard loading={loading}
           title="Total Due"
           value={stats ? `৳${formatNumber(stats.totalDue)}` : "—"}
           subtitle="Overdue installments"
           icon={AlertTriangle} iconColor="text-amber-600" iconBg="bg-amber-50"
         />
-        <StatCard
+        <StatCard loading={loading}
           title="Low Stock Items"
           value={stats?.lowStockItems ?? "—"}
           subtitle="Need reorder"
@@ -142,10 +146,10 @@ export default function DashboardPage() {
 
       {/* Stats Row 3 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard title="Pending Requisitions" value={stats?.pendingRequisitions ?? "—"} subtitle="Awaiting approval" icon={ClipboardList} iconColor="text-yellow-600" iconBg="bg-yellow-50" />
-        <StatCard title="Pending RFQ" value={stats?.pendingRFQ ?? "—"} subtitle="Awaiting quotation" icon={ClipboardList} iconColor="text-blue-600" iconBg="bg-blue-50" />
-        <StatCard title="Pending Orders" value={stats?.pendingPurchaseOrders ?? "—"} subtitle="Purchase orders" icon={ShoppingCart} iconColor="text-purple-600" iconBg="bg-purple-50" />
-        <StatCard
+        <StatCard loading={loading} title="Pending Requisitions" value={stats?.pendingRequisitions ?? "—"} subtitle="Awaiting approval" icon={ClipboardList} iconColor="text-yellow-600" iconBg="bg-yellow-50" />
+        <StatCard loading={loading} title="Pending RFQ" value={stats?.pendingRFQ ?? "—"} subtitle="Awaiting quotation" icon={ClipboardList} iconColor="text-blue-600" iconBg="bg-blue-50" />
+        <StatCard loading={loading} title="Pending Orders" value={stats?.pendingPurchaseOrders ?? "—"} subtitle="Purchase orders" icon={ShoppingCart} iconColor="text-purple-600" iconBg="bg-purple-50" />
+        <StatCard loading={loading}
           title="Banknote Receivable"
           value={stats ? `৳${formatNumber(stats.accountsReceivable)}` : "—"}
           subtitle="From clients"
@@ -162,7 +166,7 @@ export default function DashboardPage() {
               <Link href="/projects" className="text-xs text-amber-600 hover:underline font-medium">View All</Link>
             </CardHeader>
             <div className="divide-y divide-gray-50">
-              {activeProjects.length === 0 && (
+              {loading ? <ListSkeleton /> : activeProjects.length === 0 && (
                 <p className="px-6 py-8 text-sm text-gray-400 text-center">No active projects</p>
               )}
               {activeProjects.slice(0, 5).map((p) => (
@@ -190,7 +194,7 @@ export default function DashboardPage() {
             <Link href="/accounts/vouchers" className="text-xs text-amber-600 hover:underline font-medium">View All</Link>
           </CardHeader>
           <div className="divide-y divide-gray-50">
-            {vouchers.length === 0 && (
+            {loading ? <ListSkeleton /> : vouchers.length === 0 && (
               <p className="px-4 py-8 text-sm text-gray-400 text-center">No vouchers yet</p>
             )}
             {vouchers.map((v) => (
@@ -219,7 +223,7 @@ export default function DashboardPage() {
             <a href="/inventory" className="text-xs text-amber-600 hover:underline font-medium">View Inventory</a>
           </CardHeader>
           <CardContent className="p-0">
-            {lowStock.length === 0 ? (
+            {loading ? <ListSkeleton /> : lowStock.length === 0 ? (
               <p className="px-6 py-8 text-sm text-gray-400 text-center">All stock levels OK</p>
             ) : (
               <DataTable
@@ -250,7 +254,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-gray-400">Fully handed over</p>
                   </div>
                 </div>
-                <span className="text-2xl font-bold text-gray-900">{stats?.completedProjects ?? "—"}</span>
+                <span className="text-2xl font-bold text-gray-900">{loading ? "…" : stats?.completedProjects ?? "—"}</span>
               </div>
             </CardContent>
           </Card>
@@ -262,11 +266,11 @@ export default function DashboardPage() {
                     <Building2 className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-gray-800">Running Projects</p>
+                    <p className="text-sm font-medium text-gray-800">Active Projects</p>
                     <p className="text-xs text-gray-400">Currently active</p>
                   </div>
                 </div>
-                <span className="text-2xl font-bold text-gray-900">{stats?.runningProjects ?? "—"}</span>
+                <span className="text-2xl font-bold text-gray-900">{loading ? "…" : stats?.runningProjects ?? "—"}</span>
               </div>
             </CardContent>
           </Card>
