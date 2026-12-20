@@ -30,7 +30,7 @@ export function Header({ title, subtitle }: HeaderProps) {
           <div className="flex items-center gap-3">
             <div className="hidden md:block text-right">
               <p className="text-sm font-medium text-gray-800">{user.name}</p>
-              <p className="text-xs text-gray-400 capitalize">{user.role.replace(/_/g, " ")}</p>
+              <p className="text-xs text-gray-400">{user.email}</p>
             </div>
             <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
               <span className="text-sm font-bold text-amber-700">
