@@ -31,6 +31,7 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
   const [form, setForm] = useState({ title: "", projectId: "", billedAmount: "", billingDate: "", dueDate: "", remarks: "" });
   const [saving, setSaving] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const canCreate = ["period", "adjustment", "contractor-bills", "labor-worker-bills"].includes(mode);
   const typeMapCreate: Record<string, string> = { period: "PERCENTAGE", adjustment: "ADJUSTMENT", "contractor-bills": "CONTRACTOR", "labor-worker-bills": "LABOR" };
   function closeModal() {
@@ -65,16 +66,32 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
       }
       closeModal();
     } catch (err: unknown) {
-      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || (editId ? "Failed to update bill" : "Failed to create bill"), "error");
+      const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || (editId ? "Failed to update bill" : "Failed to create bill");
+      setActionError(message);
+      showToast(message, "error");
     } finally { setSaving(false); }
   }
   async function handleDelete(row: Record<string, unknown>) {
+    const status = String(row.status || "").toUpperCase();
+    // Approved/partial/paid bills are locked on the backend (409) because
+    // approval posts a journal voucher. Say so up front, in a banner that
+    // stays on screen, instead of a confirm dialog that silently fails.
+    if (["APPROVED", "PARTIAL", "PAID"].includes(status)) {
+      const message = `This bill is ${status} and cannot be deleted. Approved or paid bills are locked because a journal voucher has been posted against them.`;
+      setActionError(message);
+      showToast(message, "error");
+      return;
+    }
     if (!(await confirmAction("Delete this billing record?"))) return;
     try {
       await operationsApi.deleteBilling(String(row.id));
+      setActionError(null);
       setRows((prev) => prev.filter((r) => String(r.id) !== String(row.id)));
+      showToast("Bill deleted", "success");
     } catch (err: unknown) {
-      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to delete bill", "error");
+      const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to delete bill";
+      setActionError(message);
+      showToast(message, "error");
     }
   }
   async function handleApprove(row: Record<string, unknown>) {
@@ -84,7 +101,9 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
       setRows((prev) => prev.map((r) => (String(r.id) === String(row.id) ? { ...r, ...updated, status: updated.status || "APPROVED" } : r)));
       showToast("Bill approved", "success");
     } catch (err: unknown) {
-      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to approve bill", "error");
+      const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to approve bill";
+      setActionError(message);
+      showToast(message, "error");
     }
   }
 
@@ -195,6 +214,12 @@ export function BillingFilterPage({ title, subtitle, mode }: BillingFilterPagePr
 
   return (
     <MainLayout title={title} subtitle={subtitle}>
+      {actionError && (
+        <div role="alert" className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <p>{actionError}</p>
+          <button onClick={() => setActionError(null)} aria-label="Dismiss" className="shrink-0 rounded-lg p-1 text-red-600 hover:bg-red-100"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Records" value={rows.length} icon={FileText} iconColor="text-blue-600" iconBg="bg-blue-50" />
         <StatCard title="Total Amount" value={formatCurrency(totalAmount)} icon={FileText} iconColor="text-green-600" iconBg="bg-green-50" />

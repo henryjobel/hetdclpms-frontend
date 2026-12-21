@@ -48,6 +48,22 @@ interface Project {
   budget?: number;
 }
 
+interface BudgetUtilizationRow {
+  projectId: string;
+  projectName: string;
+  status?: string;
+  budget: number;
+  spent: number;
+  remaining: number;
+  utilizationPercent: number;
+  overBudget?: boolean;
+}
+
+interface BudgetUtilization {
+  rows: BudgetUtilizationRow[];
+  totals: { budget: number; spent: number; remaining: number; utilizationPercent: number };
+}
+
 interface Product {
   category: string;
   stock: number;
@@ -61,6 +77,7 @@ export default function ReportsPage() {
   const [projectPLs, setProjectPLs] = useState<Array<{ name: string; Income: number; Expense: number; Profit: number }>>([]);
   const [cashFlow, setCashFlow] = useState<Array<{ month: string; income: number; expense: number }>>([]);
   const [forecast, setForecast] = useState<SalesForecastResponse | null>(null);
+  const [budgetUtilization, setBudgetUtilization] = useState<BudgetUtilization | null>(null);
   const [loading, setLoading] = useState(true);
 
   async function handleExport(type: string, filename: string) {
@@ -95,6 +112,15 @@ export default function ReportsPage() {
         setProducts(prdList);
         setForecast(f);
         if (s.cashFlow) setCashFlow(s.cashFlow);
+
+        // Budget utilization is fetched separately so a failure here does
+        // not blank the whole Reports page.
+        try {
+          const br = await reportsApi.getBudgetUtilization();
+          setBudgetUtilization(br.data.data || br.data || null);
+        } catch {
+          setBudgetUtilization(null);
+        }
 
         // Fetch P&L per project
         const top = pList.slice(0, 5);
@@ -168,6 +194,7 @@ export default function ReportsPage() {
           { label: "Stock Report", type: "inventory", filename: "inventory.csv" },
           { label: "Installment Report", type: "installments", filename: "installments.csv" },
           { label: "GRN Report", type: "grn", filename: "grn.csv" },
+          { label: "Budget Utilization", type: "budget-utilization", filename: "budget-utilization.csv" },
         ].map((r) => (
           <button key={r.type}
             onClick={() => handleExport(r.type, r.filename)}
@@ -346,6 +373,55 @@ export default function ReportsPage() {
               </CardContent>
             </Card>
           </div>
+
+          <Card className="mb-6">
+            <CardHeader><CardTitle>Budget Utilization</CardTitle></CardHeader>
+            <CardContent>
+              {!budgetUtilization || budgetUtilization.rows.length === 0 ? (
+                <p className="text-sm text-gray-400 py-10 text-center">No budget utilization data available</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Overall Utilization</p>
+                      <p className="text-2xl font-bold text-amber-600">{budgetUtilization.totals.utilizationPercent.toFixed(2)}%</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Total Budget</p>
+                      <p className="text-lg font-bold text-gray-900">৳{formatNumber(budgetUtilization.totals.budget)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Total Spent</p>
+                      <p className="text-lg font-bold text-gray-900">৳{formatNumber(budgetUtilization.totals.spent)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Remaining</p>
+                      <p className={`text-lg font-bold ${budgetUtilization.totals.remaining < 0 ? "text-red-600" : "text-emerald-700"}`}>৳{formatNumber(budgetUtilization.totals.remaining)}</p>
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    {budgetUtilization.rows.map((row) => (
+                      <div key={row.projectId}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                          <p className="text-sm font-semibold text-gray-800">{row.projectName}</p>
+                          <p className={`text-sm font-bold ${row.overBudget ? "text-red-600" : "text-amber-600"}`}>{row.utilizationPercent.toFixed(2)}%</p>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
+                          <div
+                            className={`h-full rounded-full ${row.overBudget ? "bg-red-500" : "bg-amber-500"}`}
+                            style={{ width: `${Math.min(100, Math.max(0, row.utilizationPercent))}%` }}
+                          />
+                        </div>
+                        <p className="text-xs text-gray-400 mt-1">
+                          Spent ৳{formatNumber(row.spent)} of ৳{formatNumber(row.budget)} · Remaining ৳{formatNumber(row.remaining)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
