@@ -331,6 +331,8 @@ export const designApi = {
 export const reportsApi = {
   exportCsv: (type: string) => api.get(`/api/reports/export/${type}`, { responseType: "blob" }),
   getOperational: () => api.get("/api/reports/operational"),
+  getBudgetUtilization: (projectId?: string) =>
+    api.get("/api/reports/budget-utilization", { params: projectId ? { projectId } : undefined }),
 };
 
 export const adminApi = {
