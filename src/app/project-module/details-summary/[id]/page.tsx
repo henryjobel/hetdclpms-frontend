@@ -14,6 +14,7 @@ import {
   FileSpreadsheet, FileDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ProjectOverview from "@/components/project-overview";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Project {
@@ -80,12 +81,12 @@ function Countdown({ endDate }: { endDate: string }) {
 }
 
 // ── Tab List ──────────────────────────────────────────────────────────────────
-const TABS = ["Dashboard", "BOQ", "Task", "Users", "Details", "Flat/Land", "BOQ Comparison", "Quotation"];
+const TABS = ["Team & Flats", "Dashboard", "BOQ", "Task", "Users", "Details", "Flat/Land", "BOQ Comparison", "Quotation"];
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const [tab, setTab] = useState("Dashboard");
+  const [tab, setTab] = useState("Team & Flats");
   const [project, setProject] = useState<Project | null>(null);
   const [boqItems, setBoqItems] = useState<BOQItem[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -371,6 +372,7 @@ export default function ProjectDetailPage() {
       </div>
 
       {/* ── DASHBOARD TAB ──────────────────────────────────────────────────────── */}
+      {tab === "Team & Flats" && <ProjectOverview projectId={id} />}
       {tab === "Dashboard" && (
         <div>
           {/* Budget metrics */}

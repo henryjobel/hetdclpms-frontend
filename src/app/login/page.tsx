@@ -7,8 +7,8 @@ import { Building2, Lock, Mail, Eye, EyeOff, Loader2 } from "lucide-react";
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
   const router = useRouter();
-  const [email, setEmail] = useState("superadmin@hetpms.com");
-  const [password, setPassword] = useState("admin@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -121,9 +121,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-xs text-center text-gray-400">
-            Default: superadmin@hetpms.com / admin@123
-          </p>
         </div>
       </div>
     </div>
