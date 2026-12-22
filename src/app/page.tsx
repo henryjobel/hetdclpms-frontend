@@ -90,7 +90,7 @@ export default function DashboardPage() {
     <MainLayout title="Dashboard" subtitle="Real Estate & Construction ERP Overview">
       {/* Stats Row 1 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard loading={loading}
+        <StatCard loading={loading} href="/projects"
           title="Total Projects"
           value={stats?.totalProjects ?? "—"}
           subtitle={`${stats?.runningProjects ?? 0} Active · ${stats?.completedProjects ?? 0} Completed`}
