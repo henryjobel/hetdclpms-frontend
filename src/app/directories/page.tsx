@@ -1,0 +1,132 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { MainLayout } from "@/components/layout/main-layout";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { directoriesApi, projectsApi } from "@/lib/api";
+import { formatCurrency } from "@/lib/utils";
+import { Loader2, Plus, Trash2 } from "lucide-react";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const TYPES = ["CONTRACTOR", "CONSULTANT", "ENGINEER", "ACCOUNTANT", "SUPPLIER", "OTHER"];
+const inp = "w-full rounded-md border px-3 py-2 text-sm bg-background";
+
+export default function DirectoriesPage() {
+  const [tab, setTab] = useState("overview");
+  const [dir, setDir] = useState<any>(null);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [ov, setOv] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState<any>({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
+
+  const loadOverview = useCallback(async (pid: string) => {
+    if (!pid) return;
+    try { const r = await directoriesApi.getProjectOverview(pid); setOv(r.data.data); }
+    catch { setError("Project overview load hoyni — backend deploy hoyeche kina check korun."); }
+  }, []);
+
+  useEffect(() => { (async () => {
+    try {
+      const [d, p] = await Promise.allSettled([directoriesApi.getAll(), projectsApi.getAll()]);
+      if (d.status === "fulfilled") setDir(d.value.data.data);
+      if (p.status === "fulfilled") {
+        const list = p.value.data.data || p.value.data || [];
+        setProjects(list);
+        if (list[0]) { setProjectId(list[0].id); loadOverview(list[0].id); }
+      }
+    } finally { setLoading(false); }
+  })(); }, [loadOverview]);
+
+  async function addParty(e: React.FormEvent) {
+    e.preventDefault(); setError("");
+    try {
+      await directoriesApi.createParty({ ...form, projectId, contractValue: Number(form.contractValue || 0), paidAmount: Number(form.paidAmount || 0) });
+      setForm({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
+      loadOverview(projectId);
+      const d = await directoriesApi.getAll(); setDir(d.data.data);
+    } catch (err: any) { setError(err?.response?.data?.error || "Save hoyni"); }
+  }
+  async function removeParty(id: string) { await directoriesApi.deleteParty(id); loadOverview(projectId); }
+
+  const dirRows = (rows: any[], extra: (r: any) => string) => (
+    <div className="overflow-x-auto"><table className="w-full text-sm">
+      <thead><tr className="border-b text-left"><th className="py-2">Name</th><th>Company / Specialty</th><th>Phone</th><th>Email</th><th>Projects</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.id} className="border-b"><td className="py-2 font-medium">{r.name}</td><td>{extra(r)}</td><td>{r.phone || "-"}</td><td>{r.email || "-"}</td>
+        <td>{(r.assignments || r.designRecords || []).map((a: any) => a.project?.name).filter(Boolean).join(", ") || "-"}</td></tr>)}
+        {!rows.length && <tr><td colSpan={5} className="py-4 text-muted-foreground">Kono record nai.</td></tr>}</tbody></table></div>
+  );
+
+  return (
+    <MainLayout title="Directories & Project Team">
+      <div className="space-y-4 p-4">
+        <h1 className="text-2xl font-bold">Directories &amp; Project Team</h1>
+        <p className="text-sm text-muted-foreground">Contractor Directory, Consultant Directory, project-e ke kaj kortese (contractor / consultant / engineer / accountant / supplier), flat buyer + down payment + installment, ar day-to-day account — sob ek jaygay.</p>
+        {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        <div className="flex flex-wrap gap-2">
+          {[["overview", "Project Overview"], ["contractors", "Contractor Directory"], ["consultants", "Consultant Directory"], ["suppliers", "Supplier Directory"]].map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)} className={`rounded-md px-3 py-2 text-sm ${tab === k ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{label}</button>
+          ))}
+        </div>
+        {loading ? <Loader2 className="animate-spin" /> : tab === "contractors" ? <Card><CardContent className="pt-4">{dirRows(dir?.contractors || [], (r) => r.specialty || "-")}</CardContent></Card>
+          : tab === "consultants" ? <Card><CardContent className="pt-4">{dirRows(dir?.consultants || [], (r) => [r.company, r.consultantType].filter(Boolean).join(" · ") || "-")}</CardContent></Card>
+          : tab === "suppliers" ? <Card><CardContent className="pt-4">{dirRows(dir?.suppliers || [], (r) => r.contact || "-")}</CardContent></Card>
+          : (
+          <>
+            <div className="flex items-center gap-2"><label className="text-sm font-medium">Project:</label>
+              <select className={inp + " max-w-sm"} value={projectId} onChange={(e) => { setProjectId(e.target.value); loadOverview(e.target.value); }}>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select></div>
+            {ov && <>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {[["Total Budget", ov.totals.budget], ["Flat List Value", ov.totals.listValue], ["Sell Value", ov.totals.sellValue], ["Collected", ov.totals.collected],
+                  ["Due", ov.totals.due], ["Team Contract", ov.totals.partyContract], ["Team Paid", ov.totals.partyPaid], ["Expense", ov.totals.expenseTotal]].map(([l, v]: any) => (
+                  <Card key={l}><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">{l}</CardTitle></CardHeader>
+                    <CardContent className="text-lg font-bold">{formatCurrency(v || 0)}</CardContent></Card>))}
+              </div>
+              <p className="text-sm">Flats: {ov.totals.flatsSold}/{ov.totals.flatsTotal} sold</p>
+
+              <Card><CardHeader><CardTitle>Project Team — ke kaj kortese</CardTitle></CardHeader><CardContent>
+                <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Type</th><th>Name</th><th>Role/Company</th><th>Phone</th><th>Contract</th><th>Paid</th><th>Due</th><th /></tr></thead>
+                <tbody>
+                  {ov.parties.map((p: any) => <tr key={p.id} className="border-b"><td className="py-2"><Badge>{p.partyType}</Badge></td><td className="font-medium">{p.name}</td><td>{p.role || p.company || "-"}</td><td>{p.phone || "-"}</td><td>{formatCurrency(p.contractValue)}</td><td>{formatCurrency(p.paidAmount)}</td><td>{formatCurrency(p.contractValue - p.paidAmount)}</td>
+                    <td><button onClick={() => removeParty(p.id)} aria-label="Remove"><Trash2 className="h-4 w-4 text-red-500" /></button></td></tr>)}
+                  {ov.contractorAssigns.map((c: any) => <tr key={c.id} className="border-b"><td className="py-2"><Badge>CONTRACTOR</Badge></td><td className="font-medium">{c.contractor?.name}</td><td>{c.contractor?.specialty || "-"}</td><td>{c.contractor?.phone || "-"}</td><td>{formatCurrency(c.contractValue)}</td><td>{formatCurrency(c.paid)}</td><td>{formatCurrency(c.contractValue - c.paid)}</td><td /></tr>)}
+                  {ov.designRecords.filter((d: any) => d.consultant).map((d: any) => <tr key={d.id} className="border-b"><td className="py-2"><Badge>CONSULTANT</Badge></td><td className="font-medium">{d.consultant.name}</td><td>{d.consultant.company || d.consultant.consultantType}</td><td>{d.consultant.phone || "-"}</td><td>{formatCurrency(d.feeAmount)}</td><td>{formatCurrency(d.paidAmount)}</td><td>{formatCurrency(d.feeAmount - d.paidAmount)}</td><td /></tr>)}
+                </tbody></table></div>
+                <form onSubmit={addParty} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+                  <select className={inp} value={form.partyType} onChange={(e) => setForm({ ...form, partyType: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+                  <input className={inp} placeholder="Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                  <input className={inp} placeholder="Company" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+                  <input className={inp} placeholder="Role (e.g. Site Engineer)" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} />
+                  <input className={inp} placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  <input className={inp} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                  <input className={inp} type="number" min="0" placeholder="Contract value ৳" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
+                  <input className={inp} type="number" min="0" placeholder="Paid ৳" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} />
+                  <button className="flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" /> Project-e add koro</button>
+                </form>
+              </CardContent></Card>
+
+              <Card><CardHeader><CardTitle>Flats &amp; Buyers — dam, sell, down payment, installment</CardTitle></CardHeader><CardContent>
+                <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Flat</th><th>List Price</th><th>Status</th><th>Buyer</th><th>Phone</th><th>Sell Price</th><th>Down Payment</th><th>Paid</th><th>Due</th><th>Installment</th></tr></thead>
+                <tbody>{ov.flats.map((f: any) => <tr key={f.unitId} className="border-b"><td className="py-2 font-medium">{f.unitNo} ({f.type})</td><td>{formatCurrency(f.listPrice)}</td><td><Badge>{f.status}</Badge></td>
+                  <td>{f.buyer?.name || "-"}</td><td>{f.buyer?.phone || "-"}</td><td>{f.buyer ? formatCurrency(f.buyer.sellPrice) : "-"}</td>
+                  <td>{f.buyer ? formatCurrency(f.buyer.downPayment) : "-"}</td><td>{f.buyer ? formatCurrency(f.buyer.paidAmount) : "-"}</td>
+                  <td>{f.buyer ? formatCurrency(f.buyer.dueAmount) : "-"}</td>
+                  <td>{f.buyer?.installmentCount ? `${f.buyer.installmentCount} × ${formatCurrency(f.buyer.installmentAmount || 0)}` : f.installment ? `${f.installment.schedule.length} kisti` : "-"}</td></tr>)}
+                  {!ov.flats.length && <tr><td colSpan={10} className="py-4 text-muted-foreground">Ei project-e flat/unit nai — Real Estate → Units theke add korun.</td></tr>}</tbody></table></div>
+              </CardContent></Card>
+
+              <Card><CardHeader><CardTitle>Day-to-Day Account</CardTitle></CardHeader><CardContent>
+                <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Date</th><th>In/Out</th><th>Source</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
+                <tbody>{ov.dayBook.slice(0, 100).map((d: any, i: number) => <tr key={i} className="border-b"><td className="py-2">{new Date(d.date).toLocaleDateString()}</td>
+                  <td><Badge variant={d.kind === "IN" ? "default" : "gray"}>{d.kind}</Badge></td><td>{d.source}</td><td>{d.description}</td><td>{formatCurrency(d.amount)}</td><td>{d.status}</td></tr>)}
+                  {!ov.dayBook.length && <tr><td colSpan={6} className="py-4 text-muted-foreground">Kono transaction nai.</td></tr>}</tbody></table></div>
+              </CardContent></Card>
+            </>}
+          </>)}
+      </div>
+    </MainLayout>
+  );
+}

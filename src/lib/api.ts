@@ -353,3 +353,13 @@ export const mastersApi = {
   getCustomerAccounts: () => api.get("/api/masters/account-summaries/customers"),
   getSupplierAccounts: () => api.get("/api/masters/account-summaries/suppliers"),
 };
+
+// ── Directories & Project Overview (2026-12-22) ─────────────────────
+export const directoriesApi = {
+  getAll: () => api.get("/api/directories"),
+  getParties: (projectId?: string) => api.get("/api/directories/project-parties", { params: projectId ? { projectId } : undefined }),
+  createParty: (data: unknown) => api.post("/api/directories/project-parties", data),
+  updateParty: (id: string, data: unknown) => api.put(`/api/directories/project-parties/${id}`, data),
+  deleteParty: (id: string) => api.delete(`/api/directories/project-parties/${id}`),
+  getProjectOverview: (projectId: string) => api.get(`/api/directories/project-overview/${projectId}`),
+};
