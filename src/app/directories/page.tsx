@@ -42,19 +42,21 @@ export default function DirectoriesPage() {
   async function addParty(e: React.FormEvent) {
     e.preventDefault(); setError("");
     try {
-      await directoriesApi.createParty({ ...form, projectId, contractValue: Number(form.contractValue || 0), paidAmount: Number(form.paidAmount || 0) });
-      setForm({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
-      loadOverview(projectId);
+      const r = await directoriesApi.createParty({ ...form, projectId, contractValue: Number(form.contractValue || 0), paidAmount: Number(form.paidAmount || 0) });
+      const created = r.data.data;
+      if (created) setOv((prev: any) => prev ? { ...prev, parties: [...prev.parties.filter((x: any) => x.id !== created.id), created] } : prev);
+      setForm((f: any) => ({ partyType: f.partyType, name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" }));
+      await loadOverview(projectId);
       const d = await directoriesApi.getAll(); setDir(d.data.data);
     } catch (err: any) { setError(err?.response?.data?.error || "Save hoyni"); }
   }
-  async function removeParty(id: string) { await directoriesApi.deleteParty(id); loadOverview(projectId); }
+  async function removeParty(id: string) { await directoriesApi.deleteParty(id); setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== id) } : prev); await loadOverview(projectId); const d = await directoriesApi.getAll(); setDir(d.data.data); }
 
   const dirRows = (rows: any[], extra: (r: any) => string) => (
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead><tr className="border-b text-left"><th className="py-2">Name</th><th>Company / Specialty</th><th>Phone</th><th>Email</th><th>Projects</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.id} className="border-b"><td className="py-2 font-medium">{r.name}</td><td>{extra(r)}</td><td>{r.phone || "-"}</td><td>{r.email || "-"}</td>
-        <td>{(r.assignments || r.designRecords || []).map((a: any) => a.project?.name).filter(Boolean).join(", ") || "-"}</td></tr>)}
+        <td>{[...new Set([...(r.projects || []), ...(r.assignments || r.designRecords || []).map((a: any) => a.project?.name)].filter(Boolean))].join(", ") || "-"}</td></tr>)}
         {!rows.length && <tr><td colSpan={5} className="py-4 text-muted-foreground">Kono record nai.</td></tr>}</tbody></table></div>
   );
 
