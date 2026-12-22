@@ -31,6 +31,10 @@ interface Sale {
   saleDate: string;
   saleAmount: number;
   paidAmount: number;
+  downPayment?: number;
+  installmentCount?: number | null;
+  installmentAmount?: number | null;
+  customerAddress?: string;
   dueAmount: number;
   status: string;
   remarks?: string;
@@ -41,7 +45,7 @@ interface Sale {
 
 const defaultForm = {
   bookingId: "", projectId: "", unitId: "", customerName: "", customerPhone: "", customerEmail: "",
-  saleDate: "", saleAmount: "", paidAmount: "", remarks: "",
+  saleDate: "", saleAmount: "", paidAmount: "", downPayment: "", installmentCount: "", installmentAmount: "", customerAddress: "", remarks: "",
 };
 
 export default function RealEstateSalesPage() {
@@ -91,6 +95,10 @@ export default function RealEstateSalesPage() {
       saleDate: sale.saleDate ? new Date(sale.saleDate).toISOString().slice(0, 10) : "",
       saleAmount: String(sale.saleAmount || ""),
       paidAmount: String(sale.paidAmount || ""),
+      downPayment: String(sale.downPayment || ""),
+      installmentCount: String(sale.installmentCount || ""),
+      installmentAmount: String(sale.installmentAmount || ""),
+      customerAddress: sale.customerAddress || "",
       remarks: sale.remarks || "",
     });
     setShowModal(true);
@@ -127,7 +135,10 @@ export default function RealEstateSalesPage() {
         unitId: form.unitId || undefined,
         saleDate: form.saleDate ? new Date(form.saleDate).toISOString() : undefined,
         saleAmount: parseFloat(form.saleAmount) || 0,
-        paidAmount: parseFloat(form.paidAmount) || 0,
+        paidAmount: parseFloat(form.paidAmount) || parseFloat(form.downPayment) || 0,
+        downPayment: parseFloat(form.downPayment) || 0,
+        installmentCount: form.installmentCount ? parseInt(form.installmentCount) : undefined,
+        installmentAmount: form.installmentAmount ? parseFloat(form.installmentAmount) : undefined,
       };
       if (editId) await realEstateApi.updateSale(editId, payload);
       else await realEstateApi.createSale(payload);
@@ -238,6 +249,22 @@ export default function RealEstateSalesPage() {
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Paid Amount</label>
                   <input value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Down Payment (৳)</label>
+                  <input type="number" min="0" value={form.downPayment} onChange={(e) => setForm({ ...form, downPayment: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Installment Count (kisti)</label>
+                  <input type="number" min="0" value={form.installmentCount} onChange={(e) => setForm({ ...form, installmentCount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Installment Amount (৳/kisti)</label>
+                  <input type="number" min="0" value={form.installmentAmount} onChange={(e) => setForm({ ...form, installmentAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Buyer Address</label>
+                  <input value={form.customerAddress} onChange={(e) => setForm({ ...form, customerAddress: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
               </div>
               <div className="flex justify-end gap-3 pt-2">

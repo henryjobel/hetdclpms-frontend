@@ -50,6 +50,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "Project Module", href: "/project-module", icon: Layers },
+  { label: "Directories & Project Team", href: "/directories", icon: Users },
   {
     label: "Projects",
     icon: Building2,
