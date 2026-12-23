@@ -15,6 +15,9 @@ const inp = "w-full rounded-md border px-3 py-2 text-sm bg-background";
 export default function ProjectOverview({ projectId }: { projectId: string }) {
   const [ov, setOv] = useState<any>(null);
   const [error, setError] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<any>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   const [form, setForm] = useState<any>({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
   const load = useCallback(async () => {
     try { const r = await directoriesApi.getProjectOverview(projectId); setOv(r.data.data); }
@@ -31,14 +34,20 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
       await load();
     } catch (err: any) { setError(err?.response?.data?.error || "Save hoyni"); }
   }
-  async function removeParty(p: any) {
-    if (!window.confirm(`${p.name} ke project team theke remove korben?`)) return;
-    setError("");
+  function removeParty(p: any) { setRemoveError(""); setRemoveTarget(p); }
+  async function confirmRemove() {
+    if (!removeTarget || removing) return;
+    const p = removeTarget;
+    setError(""); setRemoveError(""); setRemoving(true);
     try {
       await directoriesApi.deleteParty(p.id);
       setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== p.id) } : prev);
+      setRemoveTarget(null);
       await load();
-    } catch (err: any) { setError(err?.response?.data?.error || "Remove hoyni"); }
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || "Remove hoyni";
+      setRemoveError(msg); setError(msg);
+    } finally { setRemoving(false); }
   }
   if (error && !ov) return <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>;
   if (!ov) return <Loader2 className="animate-spin" />;
@@ -87,6 +96,20 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
           <td><Badge variant={d.kind === "IN" ? "default" : "gray"}>{d.kind}</Badge></td><td>{d.source}</td><td>{d.description}</td><td>{formatCurrency(d.amount)}</td><td>{d.status}</td></tr>)}
           {!ov.dayBook.length && <tr><td colSpan={6} className="py-4 text-muted-foreground">Kono transaction nai.</td></tr>}</tbody></table></div>
       </CardContent></Card>
+
+      {removeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Confirm remove team member">
+          <div className="w-full max-w-sm rounded-lg bg-background p-5 shadow-lg">
+            <h2 className="text-base font-semibold">Remove team member?</h2>
+            <p className="mt-2 text-sm text-muted-foreground"><span className="font-medium text-foreground">{removeTarget.name}</span> ke project team theke remove korben?</p>
+            {removeError && <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{removeError}</div>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={removing} onClick={() => { setRemoveTarget(null); setRemoveError(""); }} className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={removing} onClick={confirmRemove} className="flex items-center gap-1 rounded-md bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-700 disabled:opacity-50">{removing && <Loader2 className="h-4 w-4 animate-spin" />} {removing ? "Removing..." : "Remove"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -19,6 +19,9 @@ export default function DirectoriesPage() {
   const [ov, setOv] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<any>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   const [form, setForm] = useState<any>({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
 
   const loadOverview = useCallback(async (pid: string) => {
@@ -50,15 +53,21 @@ export default function DirectoriesPage() {
       const d = await directoriesApi.getAll(); setDir(d.data.data);
     } catch (err: any) { setError(err?.response?.data?.error || "Save hoyni"); }
   }
-  async function removeParty(p: any) {
-    if (!window.confirm(`${p.name} ke project team theke remove korben?`)) return;
-    setError("");
+  function removeParty(p: any) { setRemoveError(""); setRemoveTarget(p); }
+  async function confirmRemove() {
+    if (!removeTarget || removing) return;
+    const p = removeTarget;
+    setError(""); setRemoveError(""); setRemoving(true);
     try {
       await directoriesApi.deleteParty(p.id);
       setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== p.id) } : prev);
+      setRemoveTarget(null);
       await loadOverview(projectId);
       const d = await directoriesApi.getAll(); setDir(d.data.data);
-    } catch (err: any) { setError(err?.response?.data?.error || "Remove hoyni"); }
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || "Remove hoyni";
+      setRemoveError(msg); setError(msg);
+    } finally { setRemoving(false); }
   }
 
   const dirRows = (rows: any[], extra: (r: any) => string) => (
@@ -138,6 +147,19 @@ export default function DirectoriesPage() {
             </>}
           </>)}
       </div>
+      {removeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Confirm remove team member">
+          <div className="w-full max-w-sm rounded-lg bg-background p-5 shadow-lg">
+            <h2 className="text-base font-semibold">Remove team member?</h2>
+            <p className="mt-2 text-sm text-muted-foreground"><span className="font-medium text-foreground">{removeTarget.name}</span> ke project team theke remove korben?</p>
+            {removeError && <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{removeError}</div>}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={removing} onClick={() => { setRemoveTarget(null); setRemoveError(""); }} className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={removing} onClick={confirmRemove} className="flex items-center gap-1 rounded-md bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-700 disabled:opacity-50">{removing && <Loader2 className="h-4 w-4 animate-spin" />} {removing ? "Removing..." : "Remove"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </MainLayout>
   );
 }
