@@ -31,6 +31,15 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
       await load();
     } catch (err: any) { setError(err?.response?.data?.error || "Save hoyni"); }
   }
+  async function removeParty(p: any) {
+    if (!window.confirm(`${p.name} ke project team theke remove korben?`)) return;
+    setError("");
+    try {
+      await directoriesApi.deleteParty(p.id);
+      setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== p.id) } : prev);
+      await load();
+    } catch (err: any) { setError(err?.response?.data?.error || "Remove hoyni"); }
+  }
   if (error && !ov) return <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>;
   if (!ov) return <Loader2 className="animate-spin" />;
   return (
@@ -46,7 +55,7 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Type</th><th>Name</th><th>Role/Company</th><th>Phone</th><th>Contract</th><th>Paid</th><th>Due</th><th /></tr></thead>
         <tbody>
           {ov.parties.map((p: any) => <tr key={p.id} className="border-b"><td className="py-2"><Badge>{p.partyType}</Badge></td><td className="font-medium">{p.name}</td><td>{p.role || p.company || "-"}</td><td>{p.phone || "-"}</td><td>{formatCurrency(p.contractValue)}</td><td>{formatCurrency(p.paidAmount)}</td><td>{formatCurrency(p.contractValue - p.paidAmount)}</td>
-            <td><button onClick={async () => { await directoriesApi.deleteParty(p.id); setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== p.id) } : prev); await load(); }} aria-label="Remove"><Trash2 className="h-4 w-4 text-red-500" /></button></td></tr>)}
+            <td><button onClick={() => removeParty(p)} className="flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" /> Remove</button></td></tr>)}
           {ov.contractorAssigns.map((c: any) => <tr key={c.id} className="border-b"><td className="py-2"><Badge>CONTRACTOR</Badge></td><td className="font-medium">{c.contractor?.name}</td><td>{c.contractor?.specialty || "-"}</td><td>{c.contractor?.phone || "-"}</td><td>{formatCurrency(c.contractValue)}</td><td>{formatCurrency(c.paid)}</td><td>{formatCurrency(c.contractValue - c.paid)}</td><td /></tr>)}
           {ov.designRecords.filter((d: any) => d.consultant).map((d: any) => <tr key={d.id} className="border-b"><td className="py-2"><Badge>CONSULTANT</Badge></td><td className="font-medium">{d.consultant.name}</td><td>{d.consultant.company || d.consultant.consultantType}</td><td>{d.consultant.phone || "-"}</td><td>{formatCurrency(d.feeAmount)}</td><td>{formatCurrency(d.paidAmount)}</td><td>{formatCurrency(d.feeAmount - d.paidAmount)}</td><td /></tr>)}
           {!ov.parties.length && !ov.contractorAssigns.length && <tr><td colSpan={8} className="py-3 text-muted-foreground">Ekhono keu add kora nai — niche theke add korun.</td></tr>}
