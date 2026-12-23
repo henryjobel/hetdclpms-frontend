@@ -117,14 +117,14 @@ export default function ProductsPage() {
   const tableData = filtered.map((p) => ({
     ...p,
     supplierName: p.supplier?.name ?? "—",
-    isLow: p.stock < p.minStock,
+    isLow: p.stock <= 10,
   }));
 
   return (
     <MainLayout title="Products / Materials" subtitle="Manage construction material catalog">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Total Products" value={products.length} icon={Package} iconColor="text-blue-600" iconBg="bg-blue-50" />
-        <StatCard title="Low Stock" value={products.filter((p) => p.stock < p.minStock).length} icon={Package} iconColor="text-red-600" iconBg="bg-red-50" />
+        <StatCard title="Low Stock" value={products.filter((p) => p.stock <= 10).length} icon={Package} iconColor="text-red-600" iconBg="bg-red-50" />
         <StatCard title="Total Stock Value" value={`৳${formatNumber(totalValue)}`} icon={Package} iconColor="text-green-600" iconBg="bg-green-50" />
         <StatCard title="Categories" value={new Set(products.map((p) => p.category)).size} icon={Package} iconColor="text-purple-600" iconBg="bg-purple-50" />
       </div>
