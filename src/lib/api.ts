@@ -120,6 +120,8 @@ export const inventoryApi = {
   updateProduct: (id: string, data: unknown) =>
     api.put(`/api/inventory/products/${id}`, data),
   deleteProduct: (id: string) => api.delete(`/api/inventory/products/${id}`),
+  sendProductOrderEmail: (id: string, data: { type: "order" | "cancel"; to: string; subject: string; message: string }) =>
+    api.post(`/api/inventory/products/${id}/order-email`, data),
   adjustStock: (id: string, data: unknown) =>
     api.post(`/api/inventory/products/${id}/adjustment`, data),
   getSuppliers: () => api.get("/api/inventory/suppliers"),
