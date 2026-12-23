@@ -41,7 +41,7 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
     setError(""); setRemoveError(""); setRemoving(true);
     try {
       await directoriesApi.deleteParty(p.id);
-      setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== p.id) } : prev);
+      setOv((prev: any) => prev ? { ...prev, parties: prev.parties.filter((x: any) => x.id !== p.id), totals: { ...prev.totals, partyContract: Math.max(0, (prev.totals.partyContract || 0) - (p.contractValue || 0)), partyPaid: Math.max(0, (prev.totals.partyPaid || 0) - (p.paidAmount || 0)) } } : prev);
       setRemoveTarget(null);
       await load();
     } catch (err: any) {
@@ -98,8 +98,8 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
       </CardContent></Card>
 
       {removeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Confirm remove team member">
-          <div className="w-full max-w-sm rounded-lg bg-background p-5 shadow-lg">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm remove team member">
+          <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl">
             <h2 className="text-base font-semibold">Remove team member?</h2>
             <p className="mt-2 text-sm text-muted-foreground"><span className="font-medium text-foreground">{removeTarget.name}</span> ke project team theke remove korben?</p>
             {removeError && <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{removeError}</div>}
