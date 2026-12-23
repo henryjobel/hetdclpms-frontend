@@ -17,7 +17,7 @@ interface Product {
   stock: number;
   minStock: number;
   purchasePrice: number;
-  supplier?: { name: string };
+  supplier?: { name: string; email?: string | null };
 }
 
 const defaultForm = {
@@ -35,6 +35,13 @@ export default function ProductsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [orderProduct, setOrderProduct] = useState<Product | null>(null);
+  const [orderEmail, setOrderEmail] = useState("");
+  const [orderSubject, setOrderSubject] = useState("");
+  const [orderMessage, setOrderMessage] = useState("");
+  const [orderType, setOrderType] = useState<"order" | "cancel">("order");
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   async function fetchAll() {
     try {
@@ -114,6 +121,43 @@ export default function ProductsPage() {
     }
   }
 
+  function openOrderEmail(p: Product, type: "order" | "cancel") {
+    setOrderProduct(p);
+    setOrderType(type);
+    setEmailStatus(null);
+    setOrderEmail(p.supplier?.email || "");
+    if (type === "cancel") {
+      setOrderSubject(`Cancel Order: ${p.name}`);
+      setOrderMessage(`Dear ${p.supplier?.name || "Supplier"},\n\nPlease cancel our order for ${p.name}.\n\nProduct: ${p.name}\nUnit: ${p.unit}\nCurrent stock: ${p.stock} ${p.unit}\n\nPlease confirm that this order has been cancelled.\n\nThank you.\nHET Real Estate & Construction`);
+    } else {
+      setOrderSubject(`Order Request: ${p.name}`);
+      setOrderMessage(`Dear ${p.supplier?.name || "Supplier"},\n\nOur stock of ${p.name} is low. Current stock is ${p.stock} ${p.unit}.\n\nWe would like to order:\nProduct: ${p.name}\nQuantity: \nUnit: ${p.unit}\n\nPlease confirm the price, availability and delivery time.\n\nThank you.\nHET Real Estate & Construction`);
+    }
+  }
+
+  async function sendOrderEmail(e: React.FormEvent) {
+    e.preventDefault();
+    if (!orderProduct) return;
+    setSendingEmail(true);
+    setEmailStatus(null);
+    try {
+      const res = await inventoryApi.sendProductOrderEmail(orderProduct.id, {
+        type: orderType,
+        to: orderEmail.trim(),
+        subject: orderSubject.trim(),
+        message: orderMessage.trim(),
+      });
+      setEmailStatus({ type: "success", message: res.data.message || "Email sent successfully" });
+    } catch (err: unknown) {
+      setEmailStatus({
+        type: "error",
+        message: (err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Email could not be sent. Please try again.",
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
   const tableData = filtered.map((p) => ({
     ...p,
     supplierName: p.supplier?.name ?? "—",
@@ -161,8 +205,16 @@ export default function ProductsPage() {
                 { key: "minStock", header: "Min Level", render: (v, row) => `${v} ${row.unit as string}` },
                 { key: "purchasePrice", header: "Unit Price", render: (v) => formatCurrency(v as number) },
                 { key: "supplierName", header: "Supplier" },
-                { key: "isLow", header: "Status", render: (v) => (
-                  <Badge variant={v ? "danger" : "success"}>{v ? "Low Stock" : "In Stock"}</Badge>
+                { key: "isLow", header: "Status", render: (v, row) => (
+                  <div className="flex flex-col items-start gap-1.5">
+                    <Badge variant={v ? "danger" : "success"}>{v ? "Low Stock" : "In Stock"}</Badge>
+                    {Boolean(v) && (
+                      <div className="flex gap-1">
+                        <button onClick={() => openOrderEmail(row as unknown as Product, "order")} className="px-2 py-0.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-[11px] font-medium">Order</button>
+                        <button onClick={() => openOrderEmail(row as unknown as Product, "cancel")} className="px-2 py-0.5 rounded-md border border-gray-300 hover:bg-gray-50 text-gray-700 text-[11px] font-medium">Cancel Order</button>
+                      </div>
+                    )}
+                  </div>
                 )},
                 { key: "id", header: "Actions", render: (_, row) => (
                   <div className="flex gap-1.5">
@@ -231,6 +283,38 @@ export default function ProductsPage() {
                   className="px-4 py-2 text-sm bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white rounded-lg font-medium flex items-center gap-2">
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {editingId ? "Update Product" : "Add Product"}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Low Stock Order Email Popup */}
+      {orderProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h3 className="text-base font-semibold text-gray-900">{orderType === "cancel" ? "Cancel Order" : "Order"}: {orderProduct.name}</h3>
+              <button onClick={() => setOrderProduct(null)}><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <form onSubmit={sendOrderEmail} className="p-6 space-y-4">
+              <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">Low Stock: only {orderProduct.stock} {orderProduct.unit} left.</p>
+              {emailStatus && <p className={`text-sm rounded-lg px-3 py-2 ${emailStatus.type === "success" ? "text-green-700 bg-green-50" : "text-red-700 bg-red-50"}`}>{emailStatus.message}</p>}
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Supplier Email *</label>
+                <input type="email" required value={orderEmail} onChange={(e) => setOrderEmail(e.target.value)} placeholder="supplier@example.com" className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Subject *</label>
+                <input required value={orderSubject} onChange={(e) => setOrderSubject(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Message *</label>
+                <textarea required rows={11} value={orderMessage} onChange={(e) => setOrderMessage(e.target.value)} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setOrderProduct(null)} className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
+                <button type="submit" disabled={sendingEmail} className="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-lg font-medium flex items-center gap-2">{sendingEmail && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{sendingEmail ? "Sending..." : orderType === "cancel" ? "Send Cancel Email" : "Send Order Email"}</button>
               </div>
             </form>
           </div>
