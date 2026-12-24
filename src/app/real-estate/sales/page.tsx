@@ -56,6 +56,10 @@ export default function RealEstateSalesPage() {
   const [form, setForm] = useState(defaultForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [scheduleSale, setScheduleSale] = useState<Sale | null>(null);
+  const [schedulePlan, setSchedulePlan] = useState<any>(null);
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [planMonths, setPlanMonths] = useState("6");
 
   async function fetchAll() {
     try {
@@ -158,12 +162,22 @@ export default function RealEstateSalesPage() {
   }
 
   async function handleInstallmentPlan(sale: Sale) {
-    if (sale.dueAmount <= 0) {
-      showToast("This sale has no due amount.", "error");
-      return;
+    setScheduleSale(sale); setSchedulePlan(null); setScheduleLoading(true);
+    try {
+      const r = await realEstateApi.getSaleInstallmentPlan(sale.id);
+      setSchedulePlan(r.data.data || null);
+    } catch { showToast("Schedule load failed", "error"); }
+    finally { setScheduleLoading(false); }
+  }
+  async function createPlanFromModal() {
+    if (!scheduleSale) return;
+    try {
+      await realEstateApi.createSaleInstallmentPlan(scheduleSale.id, { months: parseInt(planMonths) || 6 });
+      showToast("Installment plan created", "success");
+      await handleInstallmentPlan(scheduleSale);
+    } catch (err: unknown) {
+      showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to create plan", "error");
     }
-    await realEstateApi.createSaleInstallmentPlan(sale.id, { months: 6 });
-    showToast("Installment plan created in Accounts > Installments", "success");
   }
 
   const totalSales = useMemo(() => sales.reduce((sum, item) => sum + item.saleAmount, 0), [sales]);
@@ -207,7 +221,7 @@ export default function RealEstateSalesPage() {
                 { key: "status", header: "Status" },
                 { key: "id", header: "Actions", render: (v, row) => (
                   <div className="flex items-center gap-2">
-                    <button onClick={() => handleInstallmentPlan(row as unknown as Sale)} className="p-1.5 rounded-lg bg-amber-50 text-amber-600"><CalendarPlus className="w-3.5 h-3.5" /></button>
+                    <button title="Installment schedule" onClick={() => handleInstallmentPlan(row as unknown as Sale)} className="p-1.5 rounded-lg bg-amber-50 text-amber-600"><CalendarPlus className="w-3.5 h-3.5" /></button>
                     <button onClick={() => openEdit(row as unknown as Sale)} className="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
                     <button onClick={() => handleDelete(v as string)} className="p-1.5 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
@@ -277,6 +291,42 @@ export default function RealEstateSalesPage() {
           </div>
         </div>
       )}
+
+      {scheduleSale && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setScheduleSale(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <h3 className="text-base font-semibold text-gray-900">Installment Schedule — {scheduleSale.customerName}{scheduleSale.customerPhone ? ` (${scheduleSale.customerPhone})` : ""}</h3>
+              <button onClick={() => setScheduleSale(null)}><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-gray-600 mb-4">Sale {formatCurrency(scheduleSale.saleAmount)} · Paid {formatCurrency(scheduleSale.paidAmount)} · Due {formatCurrency(scheduleSale.dueAmount)}</p>
+              {scheduleLoading ? <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
+              : !schedulePlan ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-gray-600">Ei sale-er installment plan ekhono nai.</p>
+                  {scheduleSale.dueAmount > 0 && <div className="flex items-center gap-2">
+                    <label className="text-sm">Kisti (months)</label>
+                    <input type="number" min="1" value={planMonths} onChange={(e) => setPlanMonths(e.target.value)} className="w-24 px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                    <button onClick={createPlanFromModal} className="px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-medium">Create Plan</button>
+                  </div>}
+                </div>
+              ) : (
+                <table className="w-full text-sm"><thead><tr className="text-left text-gray-500 border-b">
+                  <th className="p-2">#</th><th className="p-2">Due Date</th><th className="p-2">Amount</th><th className="p-2">Paid</th><th className="p-2">Remaining</th><th className="p-2">Status</th></tr></thead>
+                  <tbody>{schedulePlan.schedule.map((r: any, i: number) => (
+                    <tr key={r.id} className={`border-b ${r.overdue ? "bg-red-50" : ""}`}>
+                      <td className="p-2">{i + 1}</td><td className="p-2">{formatDate(r.dueDate)}</td>
+                      <td className="p-2">{formatCurrency(r.amount)}</td><td className="p-2 text-green-700">{formatCurrency(r.paidAmount)}</td>
+                      <td className="p-2">{formatCurrency(r.remaining)}</td>
+                      <td className="p-2">{r.overdue ? <span className="text-red-600 font-medium">Overdue {r.daysOverdue}d</span> : r.status}</td></tr>))}
+                  </tbody></table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </MainLayout>
+
   );
 }

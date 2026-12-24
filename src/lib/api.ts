@@ -271,6 +271,7 @@ export const realEstateApi = {
   updateSale: (id: string, data: unknown) => api.put(`/api/real-estate/sales/${id}`, data),
   deleteSale: (id: string) => api.delete(`/api/real-estate/sales/${id}`),
   createSaleInstallmentPlan: (id: string, data: unknown) => api.post(`/api/real-estate/sales/${id}/installment-plan`, data),
+  getSaleInstallmentPlan: (id: string) => api.get(`/api/real-estate/sales/${id}/installment-plan`),
 };
 
 // ── Investment ────────────────────────────────────────────────────────
