@@ -165,6 +165,7 @@ const navItems: NavItem[] = [
       { label: "Sales", href: "/real-estate/sales", icon: DollarSign },
       { label: "Collection Report", href: "/real-estate/collection-report", icon: Banknote },
       { label: "Aging Report", href: "/real-estate/aging-report", icon: AlertTriangle },
+      { label: "Overdue Installments", href: "/real-estate/overdue", icon: AlertTriangle },
       { label: "Blocks & Roads", href: "/real-estate/blocks-roads", icon: Map },
     ],
   },
