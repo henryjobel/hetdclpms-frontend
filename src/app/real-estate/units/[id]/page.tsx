@@ -1,106 +1,154 @@
 "use client";
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import MaterialChoices from "@/components/material-choices";
 import { realEstateApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { Loader2, ArrowLeft, Phone } from "lucide-react";
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-interface ScheduleRow { id: string; dueDate: string; amount: number; paidAmount: number; remaining: number; paidDate?: string | null; status: string; overdue: boolean; daysOverdue: number }
-interface Detail {
-  unitNo: string; type: string; status: string; size?: number; sizeUnit?: string; floor?: string; facing?: string; price: number;
-  project: { name: string }; block?: { name: string } | null;
-  sale?: { id: string; customerName: string; customerPhone?: string; customerAddress?: string } | null;
-  bookings?: { customerName: string; customerPhone?: string; status: string }[];
-  installment?: { schedule: ScheduleRow[] } | null;
-  paymentSummary?: { total: number; downPayment: number; paid: number; due: number; nextDueDate?: string; nextDueAmount: number; lastPaymentDate?: string } | null;
-}
+// Flat detail A-Z: info + status flow, buyer, payment summary + collect,
+// installment schedule, bookings, and customer material choices.
 const NEXT: Record<string, string[]> = { AVAILABLE: ["BOOKED", "HOLD"], BOOKED: ["AVAILABLE", "SOLD"], SOLD: ["HANDED_OVER"], HANDED_OVER: ["SOLD"], HOLD: ["AVAILABLE"] };
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
+const errMsg = (e: any, f: string) => e?.response?.data?.error || f;
 
 export default function FlatDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [data, setData] = useState<Detail | null>(null);
+  const [data, setData] = useState<any>(null);
+  const [materials, setMaterials] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [collectAmt, setCollectAmt] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load() {
-    try { const r = await realEstateApi.getUnit(id); setData(r.data.data); }
-    catch { showToast("Failed to load flat", "error"); }
+  const load = useCallback(async () => {
+    try {
+      const r = await realEstateApi.getUnit(id);
+      const d = r.data?.data ?? r.data;
+      setData(d);
+      // Materials: prefer embedded in unit detail, else hub, else list endpoint.
+      let mats: any[] = Array.isArray(d?.materialChoices) ? d.materialChoices : [];
+      const pid = d?.projectId || d?.project?.id;
+      if (!mats.length && pid) {
+        try {
+          const h = await realEstateApi.getProjectHub(pid);
+          const hub = h.data?.data ?? h.data;
+          mats = (hub?.materialChoices || []).filter((m: any) => (m.unitId || m.unit?.id) === id);
+        } catch { /* hub not live yet */ }
+      }
+      if (!mats.length) {
+        try {
+          const m = await realEstateApi.getMaterialChoices({ unitId: id });
+          const list = m.data?.data ?? m.data;
+          if (Array.isArray(list)) mats = list.filter((x: any) => !x.unitId || x.unitId === id);
+        } catch { /* endpoint not live yet — form still works once deployed */ }
+      }
+      setMaterials(mats);
+    } catch { showToast("Failed to load flat", "error"); }
     finally { setLoading(false); }
-  }
-  useEffect(() => { load(); }, [id]);
+  }, [id]);
+  useEffect(() => { load(); }, [load]);
 
   async function changeStatus(status: string) {
-    if (!(await confirmAction(`Change status to ${status.replace("_", " ")}?${status === "AVAILABLE" ? " Active booking will be cancelled." : ""}`))) return;
+    if (!(await confirmAction(`Change status to ${status.replace("_", " ")}?${status === "AVAILABLE" ? " Active booking will be cancelled." : ""}`, "Change Status"))) return;
     setBusy(true);
     try { await realEstateApi.updateUnitStatus(id, status); showToast("Status updated", "success"); await load(); }
-    catch (e: unknown) { showToast((e as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed", "error"); }
+    catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
     finally { setBusy(false); }
   }
   async function collect(amount: number) {
     if (!data?.sale || !(amount > 0)) return;
     setBusy(true);
     try { await realEstateApi.collectSale(data.sale.id, { amount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
-    catch (e: unknown) { showToast((e as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed", "error"); }
+    catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
     finally { setBusy(false); }
   }
 
   if (loading) return <MainLayout title="Flat Detail"><div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div></MainLayout>;
   if (!data) return <MainLayout title="Flat Detail"><p className="p-6 text-sm text-gray-500">Flat not found.</p></MainLayout>;
-  const buyer = data.sale || data.bookings?.find((b) => b.status === "ACTIVE");
+  const sale = data.sale || (Array.isArray(data.sales) ? data.sales[0] : null);
+  const bookings: any[] = Array.isArray(data.bookings) ? data.bookings : [];
+  const buyer = sale || bookings.find((b) => b.status === "ACTIVE");
   const ps = data.paymentSummary;
+  const schedule: any[] = data.installment?.schedule || [];
+  const projectId = data.projectId || data.project?.id;
 
   return (
-    <MainLayout title={`Flat ${data.unitNo}`} subtitle={`${data.project.name} · ${data.type} · ${data.status.replace("_", " ")}`}>
-      <Link href="/real-estate/units" className="inline-flex items-center gap-1 text-sm text-amber-600 mb-4"><ArrowLeft className="w-4 h-4" /> Back to Units</Link>
+    <MainLayout title={`Flat ${data.unitNo}`} subtitle={`${data.project?.name || ""} · ${data.type || "FLAT"} · ${String(data.status || "").replace("_", " ")}`}>
+      <div className="flex flex-wrap gap-4 mb-4">
+        {projectId && <Link href={`/projects/${projectId}`} className="inline-flex items-center gap-1 text-sm text-amber-600 hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Project</Link>}
+        <Link href="/real-estate/units" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Units</Link>
+      </div>
       <div className="grid md:grid-cols-3 gap-4 mb-4">
         <Card><CardHeader><CardTitle>Flat Info</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
           <p>Size: {data.size ? `${data.size} ${data.sizeUnit || ""}` : "—"}</p>
           <p>Floor: {data.floor || "—"} · Facing: {data.facing || "—"}</p>
-          <p>Block: {data.block?.name || "—"}</p>
-          <p>List Price: {formatCurrency(data.price)}</p>
+          <p>Block: {data.block?.name || "—"}{data.road?.name ? ` · Road: ${data.road.name}` : ""}</p>
+          <p>List Price: <b>{formatCurrency(Number(data.price) || 0)}</b></p>
+          {data.description && <p className="text-gray-500">{data.description}</p>}
           <div className="flex flex-wrap gap-2 pt-2">
             {(NEXT[data.status] || []).map((s) => (
-              <button key={s} disabled={busy} onClick={() => changeStatus(s)} className="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-medium">
+              <button key={s} disabled={busy} onClick={() => changeStatus(s)} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-xs font-medium">
                 Mark {s.replace("_", " ")}
               </button>
             ))}
           </div>
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Buyer</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
-          {buyer ? <><p className="font-medium">{buyer.customerName}</p><p>{buyer.customerPhone || "—"}</p>
-          <p>{data.sale?.customerAddress || ""}</p></> : <p className="text-gray-500">No buyer yet</p>}
+          {buyer ? <>
+            <p className="font-medium">{buyer.customerName}</p>
+            {buyer.customerPhone && <a href={`tel:${buyer.customerPhone}`} className="inline-flex items-center gap-1 text-amber-600 hover:underline"><Phone className="w-3.5 h-3.5" /> {buyer.customerPhone}</a>}
+            <p>{sale?.customerAddress || buyer.customerAddress || ""}</p>
+            {sale?.saleDate && <p className="text-gray-500">Sale date: {fmtDate(sale.saleDate)}</p>}
+            {bookings.length > 0 && <div className="pt-2 border-t border-gray-100">
+              <p className="text-xs font-semibold text-gray-500 mb-1">Bookings</p>
+              {bookings.map((b: any, i: number) => (
+                <p key={b.id || i} className="text-xs text-gray-600">
+                  {b.customerName}{b.customerPhone ? ` · ${b.customerPhone}` : ""} · {b.status}
+                  {b.bookingDate ? ` · ${fmtDate(b.bookingDate)}` : ""}
+                  {b.bookingAmount != null ? ` · ${formatCurrency(Number(b.bookingAmount) || 0)}` : ""}
+                </p>
+              ))}
+            </div>}
+          </> : <p className="text-gray-500">No buyer yet</p>}
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Payment Summary</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
-          {ps ? <><p>Total: {formatCurrency(ps.total)} · Down: {formatCurrency(ps.downPayment)}</p>
-          <p>Paid: {formatCurrency(ps.paid)} · <span className="text-red-600 font-medium">Due: {formatCurrency(ps.due)}</span></p>
-          <p>Next Kisti: {fmtDate(ps.nextDueDate)} {ps.nextDueAmount ? `(${formatCurrency(ps.nextDueAmount)})` : ""}</p>
-          <p>Last Payment: {fmtDate(ps.lastPaymentDate)}</p>
-          {ps.due > 0 && <div className="flex gap-2 pt-2">
-            <input value={collectAmt} onChange={(e) => setCollectAmt(e.target.value)} placeholder="Collect amount" type="number"
-              className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg w-36" />
-            <button disabled={busy} onClick={() => collect(parseFloat(collectAmt) || 0)} className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-medium">Collect</button>
-          </div>}</> : <p className="text-gray-500">No sale yet</p>}
+          {ps ? <>
+            <p>Total: {formatCurrency(ps.total)} · Down: {formatCurrency(ps.downPayment)}</p>
+            <p>Paid: <span className="text-green-700 font-medium">{formatCurrency(ps.paid)}</span> · <span className="text-red-600 font-medium">Due: {formatCurrency(ps.due)}</span></p>
+            {ps.total > 0 && <div className="h-2 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-green-500 rounded-full" style={{ width: `${Math.min(100, Math.round((ps.paid / ps.total) * 100))}%` }} /></div>}
+            <p>Next Kisti: {fmtDate(ps.nextDueDate)} {ps.nextDueAmount ? `(${formatCurrency(ps.nextDueAmount)})` : ""}</p>
+            <p>Last Payment: {fmtDate(ps.lastPaymentDate)}</p>
+            {ps.due > 0 && <div className="flex gap-2 pt-2">
+              <input value={collectAmt} onChange={(e) => setCollectAmt(e.target.value)} placeholder="Collect amount" type="number"
+                className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg w-36" />
+              <button disabled={busy} onClick={() => collect(parseFloat(collectAmt) || 0)} className="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-medium">Collect</button>
+            </div>}
+          </> : <p className="text-gray-500">No sale yet</p>}
         </CardContent></Card>
+      </div>
+      <div className="mb-4">
+        <MaterialChoices choices={materials} projectId={projectId} fixedUnitId={id}
+          fixedCustomerName={buyer?.customerName || ""} onChanged={load}
+          title={`Material Choices — Flat ${data.unitNo}`} />
       </div>
       <Card><CardHeader><CardTitle>Installment Schedule</CardTitle></CardHeader>
         <CardContent className="p-0 overflow-x-auto">
-          {data.installment?.schedule?.length ? (
+          {schedule.length ? (
             <table className="w-full text-sm"><thead><tr className="text-left text-gray-500 border-b">
               <th className="p-3">#</th><th className="p-3">Due Date</th><th className="p-3">Amount</th><th className="p-3">Paid</th>
               <th className="p-3">Remaining</th><th className="p-3">Status</th><th className="p-3">Paid Date</th><th className="p-3"></th></tr></thead>
-              <tbody>{data.installment.schedule.map((r, i) => (
-                <tr key={r.id} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
+              <tbody>{schedule.map((r: any, i: number) => (
+                <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
                   <td className="p-3">{i + 1}</td><td className="p-3">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
                   <td className="p-3">{formatCurrency(r.amount)}</td><td className="p-3">{formatCurrency(r.paidAmount)}</td>
                   <td className="p-3">{formatCurrency(r.remaining)}</td>
                   <td className="p-3 capitalize">{r.overdue ? "overdue" : r.status}</td><td className="p-3">{fmtDate(r.paidDate)}</td>
                   <td className="p-3">{r.remaining > 0 && <button disabled={busy} onClick={() => collect(r.remaining)}
-                    className="px-2 py-1 rounded-lg bg-green-600 text-white text-xs">Collect</button>}</td>
+                    className="px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs">Collect</button>}</td>
                 </tr>))}</tbody></table>
           ) : <p className="p-6 text-sm text-gray-500">No installment schedule. Sale-er somoy installment count dile auto schedule toiri hobe.</p>}
         </CardContent></Card>

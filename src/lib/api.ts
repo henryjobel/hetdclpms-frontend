@@ -272,6 +272,14 @@ export const realEstateApi = {
   deleteSale: (id: string) => api.delete(`/api/real-estate/sales/${id}`),
   createSaleInstallmentPlan: (id: string, data: unknown) => api.post(`/api/real-estate/sales/${id}/installment-plan`, data),
   getSaleInstallmentPlan: (id: string) => api.get(`/api/real-estate/sales/${id}/installment-plan`),
+  // Project hub (2026-12-24): one call for flats/customers/kisti/materials
+  getProjectHub: (projectId: string) => api.get(`/api/real-estate/project-hub/${projectId}`, { params: { _t: Date.now() } }),
+  seedDemo: (projectId?: string) => api.post("/api/real-estate/seed-demo", projectId ? { projectId } : {}),
+  getMaterialChoices: (params?: Record<string, string>) => api.get("/api/real-estate/material-choices", { params }),
+  createMaterialChoice: (data: unknown) => api.post("/api/real-estate/material-choices", data),
+  updateMaterialChoice: (id: string, data: unknown) => api.put(`/api/real-estate/material-choices/${id}`, data),
+  updateMaterialChoiceStatus: (id: string, status: string) => api.patch(`/api/real-estate/material-choices/${id}/status`, { status }),
+  deleteMaterialChoice: (id: string) => api.delete(`/api/real-estate/material-choices/${id}`),
 };
 
 // ── Investment ────────────────────────────────────────────────────────

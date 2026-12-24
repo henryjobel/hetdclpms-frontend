@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { MainLayout } from "@/components/layout/main-layout";
 import ProjectOverview from "@/components/project-overview";
+import ProjectHub, { HUB_TABS } from "@/components/project-hub";
 import { useAuth } from "@/contexts/auth-context";
 import { projectsApi, usersApi, accountsApi } from "@/lib/api";
 import { confirmAction } from "@/lib/feedback";
@@ -157,7 +158,7 @@ const PRIORITY_MAP: Record<string, string> = {
   HIGH: "bg-red-100 text-red-700",
 };
 
-const TABS = ["Team & Flats", "Dashboard", "BOQ", "Task", "Expenses", "Account Book", "Users", "Details", "Flat/Land", "BOQ Comparison", "Quotation"];
+const TABS = [...HUB_TABS, "Team & Flats", "Dashboard", "BOQ", "Task", "Expenses", "Account Book", "Users", "Details", "Flat/Land", "BOQ Comparison", "Quotation"];
 
 // ─────────────────────── Input helpers ───────────────────────────────────────
 function Inp(props: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
@@ -184,7 +185,7 @@ function Sel({ label, children, ...p }: React.SelectHTMLAttributes<HTMLSelectEle
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user: authUser } = useAuth();
-  const [tab, setTab] = useState("Team & Flats");
+  const [tab, setTab] = useState("Overview");
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -922,6 +923,7 @@ export default function ProjectDetailPage() {
       </div>
 
       {/* ══ DASHBOARD ══════════════════════════════════════════════════════════ */}
+      {HUB_TABS.includes(tab) && <ProjectHub projectId={project.id} section={tab} />}
       {tab === "Team & Flats" && <ProjectOverview projectId={project.id} />}
       {tab === "Dashboard" && (
         <div className="space-y-5">
