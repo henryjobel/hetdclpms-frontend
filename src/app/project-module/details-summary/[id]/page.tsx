@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ProjectOverview from "@/components/project-overview";
+import { ProjectFlatGrid } from "@/components/flat-detail-modal";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Project {
@@ -893,25 +894,7 @@ export default function ProjectDetailPage() {
       {tab === "Flat/Land" && (
         <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm">
           <h2 className="text-sm font-semibold text-gray-700 mb-4">Flat/Land Units</h2>
-          <div className="grid grid-cols-4 gap-3">
-            {project.totalUnits > 0 ? (
-              Array.from({ length: project.totalUnits }, (_, i) => (
-                <div key={i} className={cn(
-                  "rounded-lg border p-3 text-center text-xs font-medium",
-                  i < project.soldUnits
-                    ? "bg-green-50 border-green-200 text-green-700"
-                    : "bg-gray-50 border-gray-200 text-gray-500"
-                )}>
-                  <p>Unit {i + 1}</p>
-                  <p className="text-[10px] mt-0.5">{i < project.soldUnits ? "SOLD" : "AVAILABLE"}</p>
-                </div>
-              ))
-            ) : (
-              <div className="col-span-4 text-center py-10 text-gray-400 text-sm">
-                No units configured. Set total units in the project settings.
-              </div>
-            )}
-          </div>
+          <ProjectFlatGrid projectId={project.id} />
         </div>
       )}
 
