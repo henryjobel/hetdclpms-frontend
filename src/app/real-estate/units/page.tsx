@@ -8,6 +8,7 @@ import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
 import { Plus, Loader2, X, Pencil, Trash2, Eye } from "lucide-react";
 import Link from "next/link";
+import FlatDetailModal from "@/components/flat-detail-modal";
 
 interface Project { id: string; name: string }
 interface UnitRow {
@@ -46,6 +47,7 @@ export default function RealEstateUnitsPage() {
   const [filterProject, setFilterProject] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
 
   async function fetchUnits(p = filterProject, st = filterStatus, q = search) {
     const params: Record<string, string> = {};
@@ -157,9 +159,10 @@ export default function RealEstateUnitsPage() {
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
           ) : (
             <DataTable
+              onRowClick={(row) => setSelectedFlat((row as unknown as UnitRow).id)}
               data={units as unknown as Record<string, unknown>[]}
               columns={[
-                { key: "unitNo", header: "Unit No" },
+                { key: "unitNo", header: "Unit No (click = details)", render: (v) => <span className="font-bold text-amber-700">{String(v)}</span> },
                 { key: "type", header: "Type" },
                 { key: "project", header: "Project", render: (_v, row) => (row as unknown as UnitRow).project.name },
                 { key: "block", header: "Block", render: (_v, row) => (row as unknown as UnitRow).block?.name || "—" },
@@ -173,7 +176,7 @@ export default function RealEstateUnitsPage() {
                 { key: "due", header: "Due", render: (_v, row) => { const u = row as unknown as UnitRow; return u.sales?.[0] ? formatCurrency(u.sales[0].dueAmount) : "—"; } },
                 { key: "status", header: "Status", render: (v) => <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v === "AVAILABLE" ? "bg-green-50 text-green-700" : v === "BOOKED" ? "bg-amber-50 text-amber-700" : v === "HANDED_OVER" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>{String(v).replace("_", " ")}</span> },
                 { key: "id", header: "Actions", render: (v, row) => (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                     <Link href={`/real-estate/units/${v}`} className="p-1.5 rounded-lg bg-green-50 text-green-600"><Eye className="w-3.5 h-3.5" /></Link>
                     <button onClick={() => openEdit(row as unknown as UnitRow)} className="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
                     <button onClick={() => handleDelete(v as string)} className="p-1.5 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -249,6 +252,7 @@ export default function RealEstateUnitsPage() {
           </div>
         </div>
       )}
+    <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
     </MainLayout>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ProjectOverview from "@/components/project-overview";
+import FlatDetailModal from "@/components/flat-detail-modal";
 import MaterialChoices, { matCost, matCustomer, matItem, matChoice, matNote, matStatus, matUnitNo } from "@/components/material-choices";
 import { realEstateApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
@@ -93,6 +94,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
   const [custSearch, setCustSearch] = useState("");
   const [kistiFilter, setKistiFilter] = useState("all");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
   const [showFlatForm, setShowFlatForm] = useState(false);
   const emptyFlat = { unitNo: "", type: "FLAT", floor: "", size: "", sizeUnit: "SFT", facing: "", price: "", status: "AVAILABLE", description: "" };
   const [flatForm, setFlatForm] = useState<any>(emptyFlat);
@@ -283,10 +285,11 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
     return (
       <div className="space-y-4">
         {header}{banner}
+        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Flats ({rows.length})</CardTitle>
+              <CardTitle>Flats ({rows.length}) <span className="text-xs font-normal text-gray-400">— flat-e click korlei full details popup</span></CardTitle>
               <button onClick={() => setShowFlatForm(!showFlatForm)} className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow">
                 <Plus className="w-3.5 h-3.5" /> Add Flat
               </button>
@@ -343,7 +346,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   <th className="p-3">Flat</th><th className="p-3">Floor / Size</th><th className="p-3">Status</th>
                   <th className="p-3">Buyer</th><th className="p-3">Price</th><th className="p-3">Paid</th><th className="p-3">Due</th></tr></thead>
                 <tbody>{rows.map((u: any) => (
-                  <tr key={u.id} onClick={() => router.push(`/real-estate/units/${u.id}`)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="Flat detail dekhun">
+                  <tr key={u.id} onClick={() => setSelectedFlat(u.id)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="Click: full details popup (buyer, downpayment, kisti, paid/baki)">
                     <td className="p-3 font-bold text-amber-700">{u.unitNo}<span className="block text-xs font-normal text-gray-400">{u.type || "FLAT"}{u.facing ? ` · ${u.facing}` : ""}</span></td>
                     <td className="p-3">{u.floor ? `Floor ${u.floor}` : "—"}{u.size ? <span className="block text-xs text-gray-400">{u.size} {u.sizeUnit || ""}</span> : null}</td>
                     <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge(String(u.status || "").toUpperCase())}`}>{String(u.status || "—").replace("_", " ")}</span></td>

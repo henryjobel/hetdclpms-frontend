@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MainLayout } from "@/components/layout/main-layout";
 import ProjectOverview from "@/components/project-overview";
 import ProjectHub, { HUB_TABS } from "@/components/project-hub";
+import { ProjectFlatGrid } from "@/components/flat-detail-modal";
 import { useAuth } from "@/contexts/auth-context";
 import { projectsApi, usersApi, accountsApi } from "@/lib/api";
 import { confirmAction } from "@/lib/feedback";
@@ -1914,20 +1915,7 @@ export default function ProjectDetailPage() {
               <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-gray-200" /> Available ({Math.max(0, (project.totalUnits || 0) - (project.soldUnits || 0))})</span>
             </div>
           </div>
-          {project.totalUnits > 0 ? (
-            <div className="grid grid-cols-6 gap-2">
-              {Array.from({ length: project.totalUnits }, (_, i) => (
-                <div key={i} className={cn("rounded-lg border p-3 text-center text-xs font-medium cursor-pointer hover:shadow-sm transition-shadow",
-                  i < project.soldUnits ? "bg-green-50 border-green-200 text-green-700" : "bg-gray-50 border-gray-200 text-gray-500 hover:border-amber-300"
-                )}>
-                  <p className="font-bold">#{i + 1}</p>
-                  <p className="text-[10px] mt-0.5">{i < project.soldUnits ? "SOLD" : "AVAILABLE"}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12 text-gray-400 text-sm">No units configured. Update total units in the project to see the unit grid.</div>
-          )}
+          <ProjectFlatGrid projectId={project.id} />
           <div className="mt-4 pt-4 border-t border-gray-100">
             <Link href={`/real-estate/units?projectId=${project.id}`} className="text-sm text-amber-600 hover:underline font-medium">
               → Manage detailed units in Real Estate module
