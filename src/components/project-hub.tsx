@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ProjectOverview from "@/components/project-overview";
-import MaterialChoices, { matCost, matCustomer, matItem, matChoice } from "@/components/material-choices";
+import MaterialChoices, { matCost, matCustomer, matItem, matChoice, matNote, matStatus, matUnitNo } from "@/components/material-choices";
 import { realEstateApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
@@ -130,22 +130,24 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
     const by = (s: string) => units.filter((u) => String(u.status || "").toUpperCase() === s).length;
     const overdueRows = installments.filter((r) => r.overdue);
     return {
-      flats: num(t.flats ?? t.totalUnits ?? t.units) || units.length,
-      available: num(t.available) || by("AVAILABLE"), booked: num(t.booked) || by("BOOKED"),
-      sold: num(t.sold) || by("SOLD"), handedOver: num(t.handedOver ?? t.handed_over) || by("HANDED_OVER"),
+      flats: num(t.totalFlats ?? t.flats ?? t.totalUnits ?? t.units) || units.length,
+      available: units.length ? by("AVAILABLE") : num(t.available),
+      booked: units.length ? by("BOOKED") : num(t.booked),
+      sold: units.length ? by("SOLD") : num(t.sold),
+      handedOver: units.length ? by("HANDED_OVER") : num(t.handedOver ?? t.handed_over),
       customers: num(t.customers ?? t.totalCustomers) || customers.length,
-      salesValue: num(t.salesValue ?? t.totalSales ?? t.saleAmount) || units.reduce((a, u) => a + (saleOf(u) ? unitSaleAmt(u) : 0), 0),
+      salesValue: num(t.sellValue ?? t.salesValue ?? t.totalSales ?? t.saleAmount) || units.reduce((a, u) => a + (saleOf(u) ? unitSaleAmt(u) : 0), 0),
       paid: num(t.paid ?? t.totalPaid ?? t.collected) || units.reduce((a, u) => a + unitPaid(u), 0),
       due: num(t.due ?? t.totalDue) || units.reduce((a, u) => a + unitDue(u), 0),
       overdueCount: num(t.overdueCount) || overdueRows.length,
       overdueAmount: num(t.overdueAmount) || overdueRows.reduce((a, r) => a + r.remaining, 0),
       materials: num(t.materialChoices ?? t.materials) || materials.length,
-      materialsPending: materials.filter((m) => String(m.status || "PENDING").toUpperCase() === "PENDING").length,
+      materialsPending: materials.filter((m) => matStatus(m) === "requested").length,
     };
   }, [hub, units, customers, installments, materials]);
 
   async function seedDemo() {
-    if (!(await confirmAction("Demo data load korben? 8-ta demo flat (customer, kisti, material choice shoho) toiri hobe.", "Load Demo"))) return;
+    if (!(await confirmAction("Demo data load korben? 8-ta demo flat (customer, kisti, material choice shoho) toiri hobe.", "Load Demo", { confirmLabel: "Load Demo" }))) return;
     setBusy(true);
     try {
       const r = await realEstateApi.seedDemo(projectId);
@@ -158,13 +160,20 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
   }
 
   async function submitFlat(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    const price = parseFloat(flatForm.price);
+    if (!flatForm.unitNo.trim()) { showToast("Flat / Unit No likhun", "error"); return; }
+    if (units.some((u) => String(u.unitNo || "").toLowerCase() === flatForm.unitNo.trim().toLowerCase())) {
+      showToast(`Flat ${flatForm.unitNo.trim()} ei project-e already ache`, "error"); return;
+    }
+    if (!Number.isFinite(price) || price < 0) { showToast("Price thik moto likhun (0 ba beshi)", "error"); return; }
+    setBusy(true);
     try {
       await realEstateApi.createUnit({
-        projectId, unitNo: flatForm.unitNo, type: flatForm.type, status: flatForm.status,
+        projectId, unitNo: flatForm.unitNo.trim(), type: flatForm.type, status: flatForm.status,
         floor: flatForm.floor || undefined, facing: flatForm.facing || undefined,
         size: flatForm.size ? parseFloat(flatForm.size) : undefined, sizeUnit: flatForm.sizeUnit || undefined,
-        price: parseFloat(flatForm.price) || 0, description: flatForm.description || undefined,
+        price, description: flatForm.description || undefined,
       });
       showToast("Flat added", "success");
       setFlatForm(emptyFlat); setShowFlatForm(false);
@@ -176,7 +185,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
   async function collectKisti(row: any) {
     const saleId = row.saleId || saleOf(units.find((u) => u.id === row.unitId) || {})?.id;
     if (!saleId || !(row.remaining > 0)) { showToast("Ei kisti-r sale pawa jayni — flat detail theke collect korun", "error"); return; }
-    if (!(await confirmAction(`${formatCurrency(row.remaining)} collect korben?`, "Collect Kisti"))) return;
+    if (!(await confirmAction(`${formatCurrency(row.remaining)} collect korben?`, "Collect Kisti", { confirmLabel: "Collect" }))) return;
     setBusy(true);
     try { await realEstateApi.collectSale(saleId, { amount: row.remaining }); showToast("Collection recorded", "success"); await load(); }
     catch (err: any) { showToast(errMsg(err, "Collect hoyni"), "error"); }
@@ -246,7 +255,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
                     <div key={r.id || i} className={`flex items-center justify-between px-5 py-2.5 border-b text-sm ${g.red ? "bg-red-50/60" : ""}`}>
                       <div>
-                        {r.unitId ? <Link href={`/real-estate/units/${r.unitId}`} className="font-semibold text-amber-600 hover:underline">{r.unitNo || "Flat"}</Link> : <span className="font-semibold">{r.unitNo || "—"}</span>}
+                        {r.unitId ? <Link href={`/real-estate/units/${r.unitId}`} className="font-semibold text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</Link> : <span className="font-semibold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
                         <span className="text-gray-500"> · {r.customerName || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</span>
                         <p className="text-xs text-gray-400">Due {fmtDate(r.dueDate)}{r.daysOverdue ? ` · ${r.daysOverdue}d overdue` : ""}</p>
                       </div>
@@ -307,12 +316,12 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                     <input value={flatForm.facing} onChange={(e) => setFlatForm({ ...flatForm, facing: e.target.value })} className={inp} placeholder="South / North…" /></div>
                   <div className="grid grid-cols-2 gap-2">
                     <div><label className={lbl}>Size</label>
-                      <input type="number" step="any" value={flatForm.size} onChange={(e) => setFlatForm({ ...flatForm, size: e.target.value })} className={inp} placeholder="1450" /></div>
+                      <input type="number" min="0" step="any" value={flatForm.size} onChange={(e) => setFlatForm({ ...flatForm, size: e.target.value })} className={inp} placeholder="1450" /></div>
                     <div><label className={lbl}>Size Unit</label>
                       <input value={flatForm.sizeUnit} onChange={(e) => setFlatForm({ ...flatForm, sizeUnit: e.target.value })} className={inp} /></div>
                   </div>
                   <div><label className={lbl}>Price (৳) *</label>
-                    <input required type="number" step="any" value={flatForm.price} onChange={(e) => setFlatForm({ ...flatForm, price: e.target.value })} className={inp} placeholder="8500000" /></div>
+                    <input required type="number" min="0" step="any" value={flatForm.price} onChange={(e) => setFlatForm({ ...flatForm, price: e.target.value })} className={inp} placeholder="8500000" /></div>
                   <div><label className={lbl}>Status</label>
                     <select value={flatForm.status} onChange={(e) => setFlatForm({ ...flatForm, status: e.target.value })} className={inp}>
                       {["AVAILABLE", "BOOKED", "SOLD", "HANDED_OVER", "HOLD"].map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
@@ -487,9 +496,11 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                           custUnits(sel).some((u: any) => u.id && (u.id === m.unitId || u.id === m.unit?.id)));
                     return mine.length ? mine.map((m: any, i: number) => (
                       <div key={m.id || i} className="flex justify-between border border-gray-100 rounded-xl px-4 py-2.5 mb-2">
-                        <span><b>{m.category || "Material"}</b> · {matItem(m)}{matChoice(m) ? ` — ${matChoice(m)}` : ""}
-                          {[m.brand, m.color].filter(Boolean).length ? <span className="text-gray-400"> ({[m.brand, m.color].filter(Boolean).join(" · ")})</span> : null}</span>
-                        <span className="text-xs font-semibold text-gray-500">{String(m.status || "PENDING")}{matCost(m) ? ` · ${formatCurrency(matCost(m))}` : ""}</span>
+                        <span><b className="capitalize">{m.category || "Material"}</b> · {matItem(m)}
+                          {matUnitNo(m, units) ? <span className="text-gray-400"> · Flat {matUnitNo(m, units)}</span> : null}
+                          {matChoice(m) ? <span className="capitalize"> — {matChoice(m)}</span> : null}
+                          {matNote(m) ? <span className="block text-xs text-gray-400">{matNote(m)}</span> : null}</span>
+                        <span className="text-xs font-semibold text-gray-500 capitalize">{matStatus(m)}{matCost(m) ? ` · ${formatCurrency(matCost(m))}` : ""}</span>
                       </div>
                     )) : <p className="text-gray-500">Material choice nai. Materials tab theke add korun.</p>;
                   })()}
@@ -541,8 +552,8 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                 <tbody>{rows.map((r: any, i: number) => (
                   <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : "hover:bg-amber-50/40"}`}>
                     <td className="p-3 font-semibold">{r.unitId
-                      ? <Link href={`/real-estate/units/${r.unitId}`} className="text-amber-600 hover:underline">{r.unitNo || "Flat"}</Link>
-                      : (r.unitNo || "—")}</td>
+                      ? <Link href={`/real-estate/units/${r.unitId}`} className="text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</Link>
+                      : (r.unitNo ? `Flat ${r.unitNo}` : "—")}</td>
                     <td className="p-3">{r.customerName || "—"}
                       {r.customerPhone && <a href={`tel:${r.customerPhone}`} className="block text-xs text-amber-600 hover:underline">{r.customerPhone}</a>}</td>
                     <td className="p-3">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
