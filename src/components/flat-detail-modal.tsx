@@ -56,12 +56,17 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
 
   if (!unitId) return null;
 
-  const sale = data?.sale || arr(data?.sales)[0] || null;
+  // Canonical pick (same as backend unit-summary): cancelled sale never
+  // counts, only ACTIVE booking counts — popup must match every list.
+  const sale = (data?.sale && String(data.sale.status || "").toUpperCase() !== "CANCELLED" ? data.sale : null)
+    || arr(data?.sales).find((x) => String(x.status || "").toUpperCase() !== "CANCELLED") || null;
   const bookings = arr(data?.bookings);
-  const booking = bookings.find((b) => String(b.status || "").toUpperCase() === "ACTIVE") || bookings[0] || null;
+  const booking = data?.booking || bookings.find((b) => String(b.status || "").toUpperCase() === "ACTIVE") || null;
   const buyer = sale || booking;
   const ps = data?.paymentSummary || {};
-  const total = num(ps.total ?? sale?.saleAmount ?? sale?.total ?? data?.price);
+  const listPrice = num(data?.listPrice ?? ps.listPrice ?? data?.price);
+  const salePrice = sale ? num(ps.salePrice ?? ps.total ?? sale.saleAmount ?? sale.total) : null;
+  const total = salePrice ?? listPrice;
   const down = num(ps.downPayment ?? sale?.downPayment ?? booking?.bookingAmount);
   const paid = num(ps.paid ?? sale?.paidAmount ?? sale?.paid);
   const due = ps.due != null ? num(ps.due) : sale ? num(sale.dueAmount ?? sale.due) : Math.max(total - paid, 0);
@@ -77,7 +82,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
   const overdueRows = rows.filter((r) => r.overdue);
   const next = rows.find((r) => r.remaining > 0);
   const materials = arr(data?.materialChoices);
-  const status = String(data?.status || "").toUpperCase();
+  const status = String(data?.effectiveStatus || data?.status || "").toUpperCase();
 
   const stat = (label: string, value: React.ReactNode, tone = "text-gray-900") => (
     <div className="bg-gray-50 rounded-xl px-3 py-2.5">
@@ -140,7 +145,8 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
               <div>
                 <p className="font-bold text-gray-800 mb-2">Payment A-Z</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {stat(sale ? "Total Sale Price" : "List Price", formatCurrency(total))}
+                  {stat("List Price", formatCurrency(listPrice))}
+                  {stat(sale ? "Sale Price (Total)" : "Sale Price", sale ? formatCurrency(total) : "—")}
                   {stat(sale ? "Downpayment" : "Booking Amount", buyer ? formatCurrency(down) : "—")}
                   {stat("Koto Pay Hoyeche (Paid)", sale ? formatCurrency(paid) : "—", "text-green-700")}
                   {stat("Koto Baki (Due)", sale ? formatCurrency(due) : "—", "text-red-600")}
@@ -235,8 +241,11 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
       <p className="text-xs text-gray-400 mb-3">Flat/land-e click korlei full details popup ashbe — buyer, downpayment, installment, paid/baki, schedule.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {units.map((u) => {
-          const s = arr(u.sales)[0] || arr(u.bookings)[0];
-          const st = String(u.status || "").toUpperCase();
+          const s = u.sale || arr(u.sales).find((x: any) => String(x.status || "").toUpperCase() !== "CANCELLED")
+            || u.booking || arr(u.bookings).find((x: any) => String(x.status || "").toUpperCase() === "ACTIVE");
+          const st = String(u.effectiveStatus || u.status || "").toUpperCase();
+          const listP = num(u.listPrice ?? u.price);
+          const saleP = u.salePrice != null ? num(u.salePrice) : (u.sale?.saleAmount != null ? num(u.sale.saleAmount) : null);
           return (
             <button key={u.id} onClick={() => setSelected(u.id)} title="Full details dekhun"
               className="rounded-xl border border-gray-200 p-3 text-left hover:border-amber-400 hover:shadow-sm transition bg-white">
@@ -244,7 +253,7 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
                 <p className="font-bold text-gray-900">{u.type || "FLAT"} {u.unitNo}</p>
                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusCls(st)}`}>{st.replace("_", " ")}</span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">{u.floor ? `Floor ${u.floor} · ` : ""}{u.size ? `${u.size} ${u.sizeUnit || ""} · ` : ""}{formatCurrency(num(u.price))}</p>
+              <p className="text-xs text-gray-500 mt-1">{u.floor ? `Floor ${u.floor} · ` : ""}{u.size ? `${u.size} ${u.sizeUnit || ""} · ` : ""}List {formatCurrency(listP)}{saleP != null && saleP !== listP ? <span className="block text-gray-700 font-semibold">Sale {formatCurrency(saleP)}</span> : null}</p>
               <p className="text-xs mt-1">{s ? <span className="text-gray-700">{s.customerName}{s.dueAmount != null ? <span className="text-red-600 font-semibold"> · Due {formatCurrency(num(s.dueAmount))}</span> : null}</span> : <span className="text-gray-400">Buyer nai</span>}</p>
             </button>
           );

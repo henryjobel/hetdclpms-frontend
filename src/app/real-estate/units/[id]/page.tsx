@@ -72,7 +72,9 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
 
   if (loading) return <MainLayout title="Flat Detail"><div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div></MainLayout>;
   if (!data) return <MainLayout title="Flat Detail"><p className="p-6 text-sm text-gray-500">Flat not found.</p></MainLayout>;
-  const sale = data.sale || (Array.isArray(data.sales) ? data.sales[0] : null);
+  const sale = (data.sale && data.sale.status !== "CANCELLED" ? data.sale : null)
+    || (Array.isArray(data.sales) ? data.sales.find((x: any) => x.status !== "CANCELLED") : null) || null;
+  const effStatus = data.effectiveStatus || data.status;
   const bookings: any[] = Array.isArray(data.bookings) ? data.bookings : [];
   const buyer = sale || bookings.find((b) => b.status === "ACTIVE");
   const ps = data.paymentSummary;
@@ -80,7 +82,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
   const projectId = data.projectId || data.project?.id;
 
   return (
-    <MainLayout title={`Flat ${data.unitNo}`} subtitle={`${data.project?.name || ""} · ${data.type || "FLAT"} · ${String(data.status || "").replace("_", " ")}`}>
+    <MainLayout title={`Flat ${data.unitNo}`} subtitle={`${data.project?.name || ""} · ${data.type || "FLAT"} · ${String(effStatus || "").replace("_", " ")}`}>
       <div className="flex flex-wrap gap-4 mb-4">
         {projectId && <Link href={`/projects/${projectId}`} className="inline-flex items-center gap-1 text-sm text-amber-600 hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Project</Link>}
         <Link href="/real-estate/units" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Units</Link>
@@ -90,10 +92,12 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
           <p>Size: {data.size ? `${data.size} ${data.sizeUnit || ""}` : "—"}</p>
           <p>Floor: {data.floor || "—"} · Facing: {data.facing || "—"}</p>
           <p>Block: {data.block?.name || "—"}{data.road?.name ? ` · Road: ${data.road.name}` : ""}</p>
-          <p>List Price: <b>{formatCurrency(Number(data.price) || 0)}</b></p>
+          <p>List Price: <b>{formatCurrency(Number(data.listPrice ?? data.price) || 0)}</b></p>
+          {sale && <p>Sale Price: <b>{formatCurrency(Number(data.salePrice ?? sale.saleAmount) || 0)}</b></p>}
+          <p>Status: <b>{String(effStatus || "").replace("_", " ")}</b></p>
           {data.description && <p className="text-gray-500">{data.description}</p>}
           <div className="flex flex-wrap gap-2 pt-2">
-            {(NEXT[data.status] || []).map((s) => (
+            {(NEXT[effStatus] || []).map((s) => (
               <button key={s} disabled={busy} onClick={() => changeStatus(s)} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-xs font-medium">
                 Mark {s.replace("_", " ")}
               </button>
@@ -120,7 +124,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Payment Summary</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
           {ps ? <>
-            <p>Total: {formatCurrency(ps.total)} · Down: {formatCurrency(ps.downPayment)}</p>
+            <p>List: {formatCurrency(ps.listPrice ?? data.listPrice ?? data.price)} · Sale Total: {formatCurrency(ps.total)} · Down: {formatCurrency(ps.downPayment)}</p>
             <p>Paid: <span className="text-green-700 font-medium">{formatCurrency(ps.paid)}</span> · <span className="text-red-600 font-medium">Due: {formatCurrency(ps.due)}</span></p>
             {ps.total > 0 && <div className="h-2 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-green-500 rounded-full" style={{ width: `${Math.min(100, Math.round((ps.paid / ps.total) * 100))}%` }} /></div>}
             <p>Next Kisti: {fmtDate(ps.nextDueDate)} {ps.nextDueAmount ? `(${formatCurrency(ps.nextDueAmount)})` : ""}</p>

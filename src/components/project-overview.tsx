@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { directoriesApi } from "@/lib/api";
+import FlatDetailModal from "@/components/flat-detail-modal";
 import { formatCurrency } from "@/lib/utils";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -18,6 +19,7 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
   const [removeTarget, setRemoveTarget] = useState<any>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
+  const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
   const [form, setForm] = useState<any>({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
   const load = useCallback(async () => {
     try { const r = await directoriesApi.getProjectOverview(projectId); setOv(r.data.data); }
@@ -81,12 +83,13 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
           <button className="flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" /> Project-e add koro</button>
         </form>
       </CardContent></Card>
-      <Card><CardHeader><CardTitle>Flats ({ov.totals.flatsTotal}) &amp; Buyers — dam, sell, down payment, installment</CardTitle></CardHeader><CardContent>
+      <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+      <Card><CardHeader><CardTitle>Flats ({ov.totals.flatsTotal}) &amp; Buyers — dam, sell, down payment, installment <span className="text-xs font-normal text-gray-400">— flat row-te click korlei full details popup</span></CardTitle></CardHeader><CardContent>
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Flat</th><th>List Price</th><th>Status</th><th>Buyer</th><th>Phone</th><th>Sell Price</th><th>Down Payment</th><th>Paid</th><th>Due</th><th>Installment</th></tr></thead>
-        <tbody>{ov.flats.map((f: any) => <tr key={f.unitId} className="border-b"><td className="py-2 font-medium">{f.unitNo} ({f.type})</td><td>{formatCurrency(f.listPrice)}</td><td><Badge>{f.status}</Badge></td>
-          <td>{f.buyer?.name || "-"}</td><td>{f.buyer?.phone || "-"}</td><td>{f.buyer ? formatCurrency(f.buyer.sellPrice) : "-"}</td>
-          <td>{f.buyer ? formatCurrency(f.buyer.downPayment) : "-"}</td><td>{f.buyer ? formatCurrency(f.buyer.paidAmount) : "-"}</td>
-          <td>{f.buyer ? formatCurrency(f.buyer.dueAmount) : "-"}</td>
+        <tbody>{ov.flats.map((f: any) => <tr key={f.unitId} onClick={() => setSelectedFlat(f.unitId)} title="Click: full details popup (buyer, downpayment, kisti, paid/baki)" className="border-b cursor-pointer hover:bg-amber-50/60"><td className="py-2 font-bold text-amber-700">{f.unitNo} ({f.type})</td><td>{formatCurrency(f.listPrice)}</td><td><Badge>{f.effectiveStatus || f.status}</Badge></td>
+          <td>{f.buyer?.name || "-"}</td><td>{f.buyer?.phone || "-"}</td><td>{f.buyer?.sellPrice != null ? formatCurrency(f.buyer.sellPrice) : f.salePrice != null ? formatCurrency(f.salePrice) : "-"}</td>
+          <td>{f.buyer?.downPayment != null ? formatCurrency(f.buyer.downPayment) : "-"}</td><td>{f.buyer?.paidAmount != null ? formatCurrency(f.buyer.paidAmount) : "-"}</td>
+          <td>{f.buyer?.dueAmount != null ? formatCurrency(f.buyer.dueAmount) : "-"}</td>
           <td>{f.buyer?.installmentCount ? `${f.buyer.installmentCount} x ${formatCurrency(f.buyer.installmentAmount || 0)}` : f.installment ? `${f.installment.schedule.length} kisti` : "-"}</td></tr>)}
           {!ov.flats.length && <tr><td colSpan={10} className="py-4 text-muted-foreground">Ei project-e flat/unit nai — Real Estate Units theke add korun.</td></tr>}</tbody></table></div>
       </CardContent></Card>
