@@ -10,16 +10,35 @@ import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 
 // Customer material choices (tiles, paint, fittings...) per flat.
 // Shared by the project hub Materials tab and the flat detail page.
-export const MATERIAL_STATUSES = ["PENDING", "CONFIRMED", "ORDERED", "DELIVERED", "INSTALLED", "REJECTED"];
-const CATEGORIES = ["Tiles", "Paint", "Sanitary", "Electrical", "Door", "Window", "Kitchen", "Bathroom Fittings", "Flooring", "Ceiling", "Other"];
+//
+// Field names follow the backend MaterialChoice model exactly:
+// category, itemName, choiceType (standard/premium/custom/none), extraCost,
+// status (requested/approved/ordered/done/rejected), note, unitId,
+// customerName. The backend has NO brand/color/quantity columns, so the UI
+// must not offer them (they were silently dropped on save and always showed
+// blank). Extra fields in a PUT body also make Prisma reject the update,
+// so payloads below send only real columns.
+export const MATERIAL_STATUSES = ["requested", "approved", "ordered", "done", "rejected"];
+export const CHOICE_TYPES = ["standard", "premium", "custom", "none"];
+const CATEGORIES = ["tiles", "paint", "sanitary", "electrical", "door", "window", "kitchen", "bathroom", "flooring", "ceiling", "other"];
 const inp = "w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 bg-gray-50";
 const lbl = "block text-xs font-medium text-gray-700 mb-1";
+const cap = (s: any) => { const v = String(s || ""); return v ? v[0].toUpperCase() + v.slice(1) : ""; };
 
-export const matUnitNo = (m: any) => m?.unit?.unitNo || m?.unitNo || m?.flatNo || m?.flat || "";
+// Legacy rows may carry the old UI's uppercase statuses; normalize for display/filter.
+export const matStatus = (m: any) => {
+  const s = String(m?.status || "requested").toLowerCase();
+  return s === "pending" ? "requested" : s === "confirmed" ? "approved"
+    : s === "delivered" || s === "installed" ? "done" : s;
+};
+export const matUnitNo = (m: any, units: any[] = []) =>
+  m?.unit?.unitNo || m?.unitNo || m?.flatNo || m?.flat ||
+  units.find((u) => u.id && u.id === (m?.unitId || m?.unit?.id))?.unitNo || "";
 export const matCustomer = (m: any) => m?.customerName || m?.customer?.name || m?.buyer?.name || m?.buyerName || "";
-export const matItem = (m: any) => m?.item || m?.itemName || m?.material || m?.name || "";
-export const matChoice = (m: any) => m?.choice || m?.selectedOption || m?.option || m?.selection || "";
-export const matCost = (m: any) => Number(m?.estimatedCost ?? m?.cost ?? m?.price ?? m?.amount ?? 0) || 0;
+export const matItem = (m: any) => m?.itemName || m?.item || m?.material || m?.name || "";
+export const matChoice = (m: any) => m?.choiceType || m?.choice || m?.selectedOption || m?.option || m?.selection || "";
+export const matCost = (m: any) => Number(m?.extraCost ?? m?.estimatedCost ?? m?.cost ?? m?.price ?? m?.amount ?? 0) || 0;
+export const matNote = (m: any) => m?.note || m?.notes || "";
 const errMsg = (e: any, fallback: string) => e?.response?.data?.error || e?.response?.data?.message || fallback;
 
 export default function MaterialChoices({
@@ -28,7 +47,7 @@ export default function MaterialChoices({
   choices: any[]; units?: any[]; projectId?: string; fixedUnitId?: string;
   fixedCustomerName?: string; onChanged: () => void | Promise<void>; title?: string;
 }) {
-  const empty = { unitId: fixedUnitId || "", customerName: fixedCustomerName || "", category: "Tiles", item: "", choice: "", brand: "", color: "", specification: "", quantity: "", unit: "", estimatedCost: "", status: "PENDING", notes: "" };
+  const empty = { unitId: fixedUnitId || "", customerName: fixedCustomerName || "", category: "tiles", itemName: "", choiceType: "standard", extraCost: "", status: "requested", note: "" };
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<any>(empty);
@@ -37,10 +56,10 @@ export default function MaterialChoices({
   const [statusFilter, setStatusFilter] = useState("");
 
   const rows = (choices || []).filter((m) => {
-    if (statusFilter && String(m.status || "PENDING").toUpperCase() !== statusFilter) return false;
+    if (statusFilter && matStatus(m) !== statusFilter) return false;
     if (!search) return true;
     const q = search.toLowerCase();
-    return [matUnitNo(m), matCustomer(m), m.category, matItem(m), matChoice(m), m.brand, m.color]
+    return [matUnitNo(m, units), matCustomer(m), m.category, matItem(m), matChoice(m), matNote(m)]
       .some((v) => String(v || "").toLowerCase().includes(q));
   });
   const totalCost = rows.reduce((a, m) => a + matCost(m), 0);
@@ -50,30 +69,27 @@ export default function MaterialChoices({
     setEditId(m.id);
     setForm({
       unitId: m.unitId || m.unit?.id || fixedUnitId || "", customerName: matCustomer(m),
-      category: m.category || "Other", item: matItem(m), choice: matChoice(m),
-      brand: m.brand || "", color: m.color || "", specification: m.specification || m.spec || "",
-      quantity: m.quantity ?? "", unit: m.unitName || m.measureUnit || (typeof m.unit === "string" ? m.unit : ""),
-      estimatedCost: matCost(m) || "", status: String(m.status || "PENDING").toUpperCase(), notes: m.notes || m.note || "",
+      category: String(m.category || "other").toLowerCase(), itemName: matItem(m),
+      choiceType: CHOICE_TYPES.includes(String(matChoice(m)).toLowerCase()) ? String(matChoice(m)).toLowerCase() : "standard",
+      extraCost: matCost(m) || "", status: matStatus(m), note: matNote(m),
     });
     setShowForm(true);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.unitId && !fixedUnitId) { showToast("Flat select korun", "error"); return; }
-    if (!String(form.item).trim() && !String(form.choice).trim()) { showToast("Item / choice likhun", "error"); return; }
+    const unitId = form.unitId || fixedUnitId;
+    if (!unitId) { showToast("Flat select korun", "error"); return; }
+    if (!projectId) { showToast("Project pawa jayni — page refresh kore abar try korun", "error"); return; }
+    if (!String(form.itemName).trim()) { showToast("Item likhun", "error"); return; }
+    const extraCost = form.extraCost === "" ? 0 : Number(form.extraCost);
+    if (!Number.isFinite(extraCost) || extraCost < 0) { showToast("Extra cost thik moto likhun (0 ba beshi)", "error"); return; }
     setBusy(true);
-    // Send alias fields too — backend picks the names it knows.
+    // Only real backend columns — unknown keys make Prisma reject PUT updates.
     const payload: any = {
-      projectId, unitId: form.unitId || fixedUnitId, customerName: form.customerName || undefined,
-      category: form.category, item: form.item, itemName: form.item, material: form.item,
-      choice: form.choice, selectedOption: form.choice, brand: form.brand || undefined,
-      color: form.color || undefined, specification: form.specification || undefined,
-      quantity: form.quantity === "" ? undefined : Number(form.quantity),
-      unit: form.unit || undefined, unitName: form.unit || undefined,
-      estimatedCost: form.estimatedCost === "" ? undefined : Number(form.estimatedCost),
-      cost: form.estimatedCost === "" ? undefined : Number(form.estimatedCost),
-      status: form.status, notes: form.notes || undefined,
+      projectId, unitId, customerName: form.customerName.trim() || null,
+      category: form.category, itemName: form.itemName.trim(), choiceType: form.choiceType,
+      extraCost, status: form.status, note: form.note.trim() || null,
     };
     try {
       if (editId) await realEstateApi.updateMaterialChoice(editId, payload);
@@ -88,8 +104,8 @@ export default function MaterialChoices({
   async function changeStatus(m: any, status: string) {
     setBusy(true);
     try {
-      try { await realEstateApi.updateMaterialChoiceStatus(m.id, status); }
-      catch { await realEstateApi.updateMaterialChoice(m.id, { status }); }
+      // No PATCH /material-choices/:id/status endpoint exists; PUT is the route.
+      await realEstateApi.updateMaterialChoice(m.id, { status });
       showToast("Status updated", "success");
       await onChanged();
     } catch (err: any) { showToast(errMsg(err, "Status update hoyni"), "error"); }
@@ -97,9 +113,9 @@ export default function MaterialChoices({
   }
 
   async function remove(m: any) {
-    if (!(await confirmAction(`"${matItem(m) || matChoice(m) || "Material choice"}" delete korben?`))) return;
+    if (!(await confirmAction(`"${matItem(m) || "Material choice"}" delete korben?`))) return;
     setBusy(true);
-    try { await realEstateApi.deleteMaterialChoice(m.id); await onChanged(); }
+    try { await realEstateApi.deleteMaterialChoice(m.id); showToast("Material choice deleted", "success"); await onChanged(); }
     catch (err: any) { showToast(errMsg(err, "Delete hoyni"), "error"); }
     finally { setBusy(false); }
   }
@@ -108,7 +124,7 @@ export default function MaterialChoices({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>{title} ({rows.length}){totalCost > 0 ? ` · ${formatCurrency(totalCost)}` : ""}</CardTitle>
+          <CardTitle>{title} ({rows.length}){totalCost > 0 ? ` · Extra ${formatCurrency(totalCost)}` : ""}</CardTitle>
           <button onClick={openAdd} className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow">
             <Plus className="w-3.5 h-3.5" /> Add Material Choice
           </button>
@@ -117,7 +133,7 @@ export default function MaterialChoices({
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search flat / customer / item…" className={`${inp} max-w-xs`} />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inp} max-w-[180px]`}>
             <option value="">All Status</option>
-            {MATERIAL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+            {MATERIAL_STATUSES.map((s) => <option key={s} value={s}>{cap(s)}</option>)}
           </select>
         </div>
       </CardHeader>
@@ -133,7 +149,7 @@ export default function MaterialChoices({
                 <div><label className={lbl}>Flat *</label>
                   <select required value={form.unitId} onChange={(e) => setForm({ ...form, unitId: e.target.value })} className={inp}>
                     <option value="">Select flat</option>
-                    {units.map((u: any) => <option key={u.id} value={u.id}>{u.unitNo}{u.floor ? ` · Floor ${u.floor}` : ""} ({String(u.status || "").replace("_", " ")})</option>)}
+                    {units.map((u: any) => <option key={u.id} value={u.id}>Flat {u.unitNo}{u.floor ? ` · Floor ${u.floor}` : ""} ({String(u.status || "").replace("_", " ")})</option>)}
                   </select></div>
               )}
               <div><label className={lbl}>Customer Name</label>
@@ -142,29 +158,19 @@ export default function MaterialChoices({
                 <input list="mat-categories" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inp} />
                 <datalist id="mat-categories">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist></div>
               <div><label className={lbl}>Item *</label>
-                <input value={form.item} onChange={(e) => setForm({ ...form, item: e.target.value })} className={inp} placeholder="e.g. Floor tiles" /></div>
-              <div><label className={lbl}>Customer Choice</label>
-                <input value={form.choice} onChange={(e) => setForm({ ...form, choice: e.target.value })} className={inp} placeholder="e.g. Marble finish 24x24" /></div>
-              <div><label className={lbl}>Brand</label>
-                <input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} className={inp} /></div>
-              <div><label className={lbl}>Color</label>
-                <input value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className={inp} /></div>
-              <div><label className={lbl}>Specification</label>
-                <input value={form.specification} onChange={(e) => setForm({ ...form, specification: e.target.value })} className={inp} placeholder="Size / model / spec" /></div>
-              <div className="grid grid-cols-2 gap-2">
-                <div><label className={lbl}>Quantity</label>
-                  <input type="number" step="any" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className={inp} /></div>
-                <div><label className={lbl}>Unit</label>
-                  <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className={inp} placeholder="sft / pcs" /></div>
-              </div>
-              <div><label className={lbl}>Estimated Cost (৳)</label>
-                <input type="number" step="any" value={form.estimatedCost} onChange={(e) => setForm({ ...form, estimatedCost: e.target.value })} className={inp} /></div>
+                <input required value={form.itemName} onChange={(e) => setForm({ ...form, itemName: e.target.value })} className={inp} placeholder="e.g. Premium marble tiles" /></div>
+              <div><label className={lbl}>Choice Type</label>
+                <select value={form.choiceType} onChange={(e) => setForm({ ...form, choiceType: e.target.value })} className={inp}>
+                  {CHOICE_TYPES.map((t) => <option key={t} value={t}>{cap(t)}</option>)}
+                </select></div>
+              <div><label className={lbl}>Extra Cost (৳)</label>
+                <input type="number" min="0" step="any" value={form.extraCost} onChange={(e) => setForm({ ...form, extraCost: e.target.value })} className={inp} placeholder="0" /></div>
               <div><label className={lbl}>Status</label>
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inp}>
-                  {[...new Set([form.status, ...MATERIAL_STATUSES])].filter(Boolean).map((s) => <option key={s} value={s}>{s}</option>)}
+                  {MATERIAL_STATUSES.map((s) => <option key={s} value={s}>{cap(s)}</option>)}
                 </select></div>
-              <div><label className={lbl}>Notes</label>
-                <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inp} /></div>
+              <div className="sm:col-span-2"><label className={lbl}>Note (brand / color / spec ekhane likhun)</label>
+                <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inp} placeholder="e.g. RAK Ceramics, white, 24x24" /></div>
             </div>
             <div className="flex gap-2 mt-4">
               <button disabled={busy} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-sm font-bold rounded-lg">
@@ -178,28 +184,27 @@ export default function MaterialChoices({
           <table className="w-full text-sm min-w-[820px]">
             <thead><tr className="text-left text-gray-500 border-b bg-gray-50">
               <th className="p-3">Flat</th><th className="p-3">Customer</th><th className="p-3">Category</th>
-              <th className="p-3">Item / Choice</th><th className="p-3">Brand / Color</th><th className="p-3">Qty</th>
-              <th className="p-3">Est. Cost</th><th className="p-3">Status</th><th className="p-3"></th></tr></thead>
+              <th className="p-3">Item</th><th className="p-3">Choice</th><th className="p-3">Note</th>
+              <th className="p-3">Extra Cost</th><th className="p-3">Status</th><th className="p-3"></th></tr></thead>
             <tbody>{rows.map((m: any) => {
-              const st = String(m.status || "PENDING").toUpperCase();
+              const st = matStatus(m);
               const uid = m.unitId || m.unit?.id;
+              const unitNo = matUnitNo(m, units);
               return (
-                <tr key={m.id || `${matUnitNo(m)}-${matItem(m)}`} className="border-b hover:bg-amber-50/40">
+                <tr key={m.id || `${unitNo}-${matItem(m)}`} className="border-b hover:bg-amber-50/40">
                   <td className="p-3 font-semibold">{uid && !fixedUnitId
-                    ? <Link href={`/real-estate/units/${uid}`} className="text-amber-600 hover:underline">{matUnitNo(m) || "Flat"}</Link>
-                    : (matUnitNo(m) || "—")}</td>
+                    ? <Link href={`/real-estate/units/${uid}`} className="text-amber-600 hover:underline">{unitNo ? `Flat ${unitNo}` : "Flat detail"}</Link>
+                    : (unitNo ? `Flat ${unitNo}` : "—")}</td>
                   <td className="p-3">{matCustomer(m) || "—"}</td>
-                  <td className="p-3">{m.category || "—"}</td>
-                  <td className="p-3"><span className="font-medium">{matItem(m) || "—"}</span>
-                    {matChoice(m) && <span className="block text-xs text-gray-500">{matChoice(m)}</span>}
-                    {(m.specification || m.spec) && <span className="block text-xs text-gray-400">{m.specification || m.spec}</span>}</td>
-                  <td className="p-3">{[m.brand, m.color].filter(Boolean).join(" · ") || "—"}</td>
-                  <td className="p-3">{m.quantity != null ? `${m.quantity} ${m.unitName || (typeof m.unit === "string" ? m.unit : "")}` : "—"}</td>
+                  <td className="p-3 capitalize">{m.category || "—"}</td>
+                  <td className="p-3 font-medium">{matItem(m) || "—"}</td>
+                  <td className="p-3 capitalize">{matChoice(m) || "—"}</td>
+                  <td className="p-3 text-gray-500">{matNote(m) || "—"}</td>
                   <td className="p-3">{matCost(m) ? formatCurrency(matCost(m)) : "—"}</td>
                   <td className="p-3">
                     <select disabled={busy || !m.id} value={st} onChange={(e) => changeStatus(m, e.target.value)}
-                      className={`px-2 py-1 rounded-full text-xs font-semibold border-0 cursor-pointer ${st === "INSTALLED" || st === "DELIVERED" ? "bg-green-50 text-green-700" : st === "REJECTED" ? "bg-red-50 text-red-700" : st === "ORDERED" || st === "CONFIRMED" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>
-                      {[...new Set([st, ...MATERIAL_STATUSES])].map((s) => <option key={s} value={s}>{s}</option>)}
+                      className={`px-2 py-1 rounded-full text-xs font-semibold border-0 cursor-pointer ${st === "done" ? "bg-green-50 text-green-700" : st === "rejected" ? "bg-red-50 text-red-700" : st === "ordered" || st === "approved" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>
+                      {[...new Set([st, ...MATERIAL_STATUSES])].map((s) => <option key={s} value={s}>{cap(s)}</option>)}
                     </select></td>
                   <td className="p-3 whitespace-nowrap">
                     <button disabled={busy || !m.id} onClick={() => openEdit(m)} className="p-1.5 text-gray-500 hover:text-amber-600" title="Edit"><Pencil className="w-4 h-4" /></button>

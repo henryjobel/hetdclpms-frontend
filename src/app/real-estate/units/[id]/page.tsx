@@ -53,14 +53,17 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
   useEffect(() => { load(); }, [load]);
 
   async function changeStatus(status: string) {
-    if (!(await confirmAction(`Change status to ${status.replace("_", " ")}?${status === "AVAILABLE" ? " Active booking will be cancelled." : ""}`, "Change Status"))) return;
+    if (!(await confirmAction(`Change status to ${status.replace("_", " ")}?${status === "AVAILABLE" ? " Active booking will be cancelled." : ""}`, "Change Status", { confirmLabel: "Change Status" }))) return;
     setBusy(true);
     try { await realEstateApi.updateUnitStatus(id, status); showToast("Status updated", "success"); await load(); }
     catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
     finally { setBusy(false); }
   }
   async function collect(amount: number) {
-    if (!data?.sale || !(amount > 0)) return;
+    if (!data?.sale) { showToast("Ei flat-e sale nai, collect kora jabe na", "error"); return; }
+    if (!(amount > 0)) { showToast("Collect amount likhun (0-er beshi)", "error"); return; }
+    const due = Number(data.paymentSummary?.due ?? data.sale.dueAmount ?? 0);
+    if (due > 0 && amount > due) { showToast(`Due ${formatCurrency(due)}-er beshi collect kora jabe na`, "error"); return; }
     setBusy(true);
     try { await realEstateApi.collectSale(data.sale.id, { amount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
     catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
@@ -123,7 +126,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
             <p>Next Kisti: {fmtDate(ps.nextDueDate)} {ps.nextDueAmount ? `(${formatCurrency(ps.nextDueAmount)})` : ""}</p>
             <p>Last Payment: {fmtDate(ps.lastPaymentDate)}</p>
             {ps.due > 0 && <div className="flex gap-2 pt-2">
-              <input value={collectAmt} onChange={(e) => setCollectAmt(e.target.value)} placeholder="Collect amount" type="number"
+              <input value={collectAmt} onChange={(e) => setCollectAmt(e.target.value)} placeholder="Collect amount" type="number" min="0" step="any"
                 className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg w-36" />
               <button disabled={busy} onClick={() => collect(parseFloat(collectAmt) || 0)} className="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-medium">Collect</button>
             </div>}

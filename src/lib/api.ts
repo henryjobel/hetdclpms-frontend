@@ -278,7 +278,6 @@ export const realEstateApi = {
   getMaterialChoices: (params?: Record<string, string>) => api.get("/api/real-estate/material-choices", { params }),
   createMaterialChoice: (data: unknown) => api.post("/api/real-estate/material-choices", data),
   updateMaterialChoice: (id: string, data: unknown) => api.put(`/api/real-estate/material-choices/${id}`, data),
-  updateMaterialChoiceStatus: (id: string, status: string) => api.patch(`/api/real-estate/material-choices/${id}/status`, { status }),
   deleteMaterialChoice: (id: string) => api.delete(`/api/real-estate/material-choices/${id}`),
 };
 

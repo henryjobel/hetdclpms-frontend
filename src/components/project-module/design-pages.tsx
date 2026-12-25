@@ -208,7 +208,7 @@ export function DesignConsultantsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!(await confirmAction("Deactivate this consultant?", "Confirm"))) return;
+    if (!(await confirmAction("Deactivate this consultant?", "Confirm", { confirmLabel: "Deactivate", danger: true }))) return;
     await designApi.deleteConsultant(id);
     fetchAll();
   }

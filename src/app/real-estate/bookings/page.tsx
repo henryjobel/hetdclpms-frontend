@@ -99,7 +99,7 @@ export default function RealEstateBookingsPage() {
   }
 
   async function handleCancelBooking(booking: Booking) {
-    if (!(await confirmAction("Cancel this booking and release the unit?", "Confirm Cancel"))) return;
+    if (!(await confirmAction("Cancel this booking and release the unit?", "Confirm Cancel", { confirmLabel: "Cancel Booking", danger: true }))) return;
     await realEstateApi.cancelBooking(booking.id, {
       refundAmount: booking.bookingAmount || 0,
       remarks: "Cancelled from booking screen",

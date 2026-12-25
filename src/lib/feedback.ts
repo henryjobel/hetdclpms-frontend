@@ -35,7 +35,11 @@ export function showToast(message: string, type: ToastType = "info") {
   }, 2600);
 }
 
-export function confirmAction(message: string, title = "Confirm Delete") {
+export function confirmAction(
+  message: string,
+  title = "Confirm Delete",
+  options: { confirmLabel?: string; danger?: boolean } = {},
+) {
   if (typeof window === "undefined") return Promise.resolve(false);
 
   return new Promise<boolean>((resolve) => {
@@ -47,7 +51,15 @@ export function confirmAction(message: string, title = "Confirm Delete") {
 
     const header = document.createElement("div");
     header.className = "border-b border-gray-100 px-5 py-4";
-    header.innerHTML = `<h3 class="text-base font-semibold text-gray-900">${title}</h3><p class="mt-1 text-sm text-gray-500">${message}</p>`;
+    // textContent, never innerHTML: titles/messages can contain user-entered
+    // names (e.g. a material item), which must not be parsed as markup.
+    const heading = document.createElement("h3");
+    heading.className = "text-base font-semibold text-gray-900";
+    heading.textContent = title;
+    const body = document.createElement("p");
+    body.className = "mt-1 text-sm text-gray-500";
+    body.textContent = message;
+    header.append(heading, body);
 
     const footer = document.createElement("div");
     footer.className = "flex justify-end gap-2 px-5 py-4";
@@ -59,13 +71,21 @@ export function confirmAction(message: string, title = "Confirm Delete") {
 
     const confirm = document.createElement("button");
     confirm.type = "button";
-    confirm.className = "rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600";
-    confirm.textContent = "Delete";
+    const danger = options.danger ?? title === "Confirm Delete";
+    confirm.className = danger
+      ? "rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600"
+      : "rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600";
+    confirm.textContent = options.confirmLabel ?? (danger ? "Delete" : "Confirm");
 
     function close(result: boolean) {
+      document.removeEventListener("keydown", onKey);
       overlay.remove();
       resolve(result);
     }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") close(false);
+    }
+    document.addEventListener("keydown", onKey);
 
     cancel.onclick = () => close(false);
     confirm.onclick = () => close(true);
