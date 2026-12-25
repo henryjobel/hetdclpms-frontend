@@ -7,7 +7,7 @@ import {
   ChevronDown, ChevronRight, Search, Settings, Bell,
   LayoutGrid, Folder, ClipboardList, Receipt,
   Landmark, Phone, TrendingUp, DraftingCompass,
-  Loader2, UserCircle, Building2,
+  Loader2, UserCircle, Building2, Home,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -336,6 +336,16 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
             <div className="w-10 h-10 rounded-full border-2 border-gray-200 flex items-center justify-center bg-white" aria-label="Project module home">
               <Building2 className="w-5 h-5 text-gray-600" aria-hidden="true" />
             </div>
+          </Link>
+
+          <Link
+            href="/"
+            className="mr-2 flex flex-shrink-0 items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-violet-700"
+            title="Go to main dashboard / home"
+            aria-label="Go to main dashboard / home"
+          >
+            <Home className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            <span className="whitespace-nowrap">Home / Dashboard</span>
           </Link>
 
           <div className="flex items-center gap-1 flex-1 flex-wrap overflow-visible">
