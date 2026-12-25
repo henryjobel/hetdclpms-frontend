@@ -176,12 +176,12 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                   <div className="border border-gray-100 rounded-xl overflow-x-auto max-h-72 overflow-y-auto">
                     <table className="w-full text-sm min-w-[560px]">
                       <thead className="sticky top-0 bg-gray-50"><tr className="text-left text-gray-500 border-b">
-                        <th className="p-2.5">#</th><th className="p-2.5">Due Date</th><th className="p-2.5">Amount</th>
+                        <th className="p-2.5">#</th>{rows.some((r: any) => r.label) && <th className="p-2.5">Milestone</th>}<th className="p-2.5">Due Date</th><th className="p-2.5">Amount</th>
                         <th className="p-2.5">Paid</th><th className="p-2.5">Baki</th><th className="p-2.5">Status</th><th className="p-2.5">Paid Date</th>
                       </tr></thead>
                       <tbody>{rows.map((r: any, i: number) => (
                         <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
-                          <td className="p-2.5">{r.installmentNo ?? r.number ?? i + 1}</td>
+                          <td className="p-2.5">{r.installmentNo ?? r.number ?? i + 1}</td>{rows.some((x: any) => x.label) && <td className="p-2.5 font-semibold">{r.label || "—"}</td>}
                           <td className="p-2.5">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
                           <td className="p-2.5">{formatCurrency(r.amount)}</td>
                           <td className="p-2.5 text-green-700">{formatCurrency(r.paidAmount)}</td>
