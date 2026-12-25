@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { realEstateApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
+import FlatDetailModal from "@/components/flat-detail-modal";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -54,6 +55,7 @@ export default function MaterialChoices({
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
 
   const rows = (choices || []).filter((m) => {
     if (statusFilter && matStatus(m) !== statusFilter) return false;
@@ -122,6 +124,7 @@ export default function MaterialChoices({
 
   return (
     <Card>
+      <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{title} ({rows.length}){totalCost > 0 ? ` · Extra ${formatCurrency(totalCost)}` : ""}</CardTitle>
@@ -193,7 +196,7 @@ export default function MaterialChoices({
               return (
                 <tr key={m.id || `${unitNo}-${matItem(m)}`} className="border-b hover:bg-amber-50/40">
                   <td className="p-3 font-semibold">{uid && !fixedUnitId
-                    ? <Link href={`/real-estate/units/${uid}`} className="text-amber-600 hover:underline">{unitNo ? `Flat ${unitNo}` : "Flat detail"}</Link>
+                    ? <button onClick={() => setSelectedFlat(uid)} className="text-amber-600 hover:underline">{unitNo ? `Flat ${unitNo}` : "Flat detail"}</button>
                     : (unitNo ? `Flat ${unitNo}` : "—")}</td>
                   <td className="p-3">{matCustomer(m) || "—"}</td>
                   <td className="p-3 capitalize">{m.category || "—"}</td>

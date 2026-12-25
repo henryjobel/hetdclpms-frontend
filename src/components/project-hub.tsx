@@ -233,6 +233,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
     return (
       <div className="space-y-5">
         {header}{banner}
+        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {cards.map((c) => (
             <Card key={c.label}><CardContent className="py-4">
@@ -257,7 +258,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
                     <div key={r.id || i} className={`flex items-center justify-between px-5 py-2.5 border-b text-sm ${g.red ? "bg-red-50/60" : ""}`}>
                       <div>
-                        {r.unitId ? <Link href={`/real-estate/units/${r.unitId}`} className="font-semibold text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</Link> : <span className="font-semibold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
+                        {r.unitId ? <button onClick={() => setSelectedFlat(r.unitId)} className="font-semibold text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</button> : <span className="font-semibold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
                         <span className="text-gray-500"> · {r.customerName || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</span>
                         <p className="text-xs text-gray-400">Due {fmtDate(r.dueDate)}{r.daysOverdue ? ` · ${r.daysOverdue}d overdue` : ""}</p>
                       </div>
@@ -349,10 +350,10 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   <tr key={u.id} onClick={() => setSelectedFlat(u.id)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="Click: full details popup (buyer, downpayment, kisti, paid/baki)">
                     <td className="p-3 font-bold text-amber-700">{u.unitNo}<span className="block text-xs font-normal text-gray-400">{u.type || "FLAT"}{u.facing ? ` · ${u.facing}` : ""}</span></td>
                     <td className="p-3">{u.floor ? `Floor ${u.floor}` : "—"}{u.size ? <span className="block text-xs text-gray-400">{u.size} {u.sizeUnit || ""}</span> : null}</td>
-                    <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge(String(u.status || "").toUpperCase())}`}>{String(u.status || "—").replace("_", " ")}</span></td>
+                    <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge(String(u.effectiveStatus || u.status || "").toUpperCase())}`}>{String(u.effectiveStatus || u.status || "—").replace("_", " ")}</span></td>
                     <td className="p-3">{buyerName(u) || <span className="text-gray-400">—</span>}
                       {buyerPhone(u) && <span className="block text-xs text-gray-400">{buyerPhone(u)}</span>}</td>
-                    <td className="p-3">{formatCurrency(num(u.price))}</td>
+                    <td className="p-3">List {formatCurrency(num(u.listPrice ?? u.price))}{(u.salePrice != null || saleOf(u)) && num(u.salePrice ?? unitSaleAmt(u)) !== num(u.listPrice ?? u.price) ? <span className="block text-xs font-semibold text-gray-700">Sale {formatCurrency(num(u.salePrice ?? unitSaleAmt(u)))}</span> : null}</td>
                     <td className="p-3 text-green-700">{saleOf(u) ? formatCurrency(unitPaid(u)) : "—"}</td>
                     <td className="p-3 font-semibold text-red-600">{saleOf(u) ? formatCurrency(unitDue(u)) : "—"}</td>
                   </tr>
@@ -397,6 +398,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
     return (
       <div className="space-y-4">
         {header}{banner}
+        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -457,11 +459,11 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   {custUnits(sel).length ? custUnits(sel).map((u: any, i: number) => (
                     <div key={u.id || i} className="flex items-center justify-between border border-gray-100 rounded-xl px-4 py-2.5 mb-2">
                       <div>
-                        {u.id ? <Link href={`/real-estate/units/${u.id}`} className="font-bold text-amber-600 hover:underline">Flat {u.unitNo}</Link> : <b>Flat {u.unitNo || "—"}</b>}
+                        {u.id ? <button onClick={() => setSelectedFlat(u.id)} className="font-bold text-amber-600 hover:underline">Flat {u.unitNo}</button> : <b>Flat {u.unitNo || "—"}</b>}
                         <span className="text-gray-500"> · {String(u.status || "").replace("_", " ")}{u.floor ? ` · Floor ${u.floor}` : ""}{u.size ? ` · ${u.size} ${u.sizeUnit || ""}` : ""}</span>
                         {saleOf(u) && <p className="text-xs text-gray-400">Sale {formatCurrency(unitSaleAmt(u))} · Paid {formatCurrency(unitPaid(u))} · Due {formatCurrency(unitDue(u))}</p>}
                       </div>
-                      {u.id && <Link href={`/real-estate/units/${u.id}`} className="text-xs font-bold text-amber-600 hover:underline">Detail →</Link>}
+                      {u.id && <button onClick={() => setSelectedFlat(u.id)} className="text-xs font-bold text-amber-600 hover:underline">Popup Detail →</button>}
                     </div>
                   )) : <p className="text-gray-500">Flat info nai.</p>}
                   {arr(sel.sales).filter((s: any) => s && typeof s === "object").map((s: any, i: number) => (
@@ -524,6 +526,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
     return (
       <div className="space-y-4">
         {header}{banner}
+        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
         <div className="grid sm:grid-cols-3 gap-4">
           {[{ l: "Total Kisti Due", v: formatCurrency(installments.reduce((a, r) => a + r.remaining, 0)), t: "text-red-600" },
             { l: "Overdue", v: `${totals.overdueCount} · ${formatCurrency(totals.overdueAmount)}`, t: "text-red-600" },
@@ -555,7 +558,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                 <tbody>{rows.map((r: any, i: number) => (
                   <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : "hover:bg-amber-50/40"}`}>
                     <td className="p-3 font-semibold">{r.unitId
-                      ? <Link href={`/real-estate/units/${r.unitId}`} className="text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</Link>
+                      ? <button onClick={() => setSelectedFlat(r.unitId)} className="text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</button>
                       : (r.unitNo ? `Flat ${r.unitNo}` : "—")}</td>
                     <td className="p-3">{r.customerName || "—"}
                       {r.customerPhone && <a href={`tel:${r.customerPhone}`} className="block text-xs text-amber-600 hover:underline">{r.customerPhone}</a>}</td>
@@ -581,6 +584,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
   return (
     <div className="space-y-4">
       {header}{banner}
+        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
       <MaterialChoices choices={materials} units={units} projectId={projectId} onChanged={load} />
     </div>
   );

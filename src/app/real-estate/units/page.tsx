@@ -24,7 +24,8 @@ interface UnitRow {
   roadId?: string | null;
   facing?: string | null;
   floor?: string | null;
-  sales?: { customerName: string; customerPhone?: string | null; dueAmount: number }[];
+  effectiveStatus?: string; listPrice?: number; salePrice?: number | null;
+  sales?: { customerName: string; customerPhone?: string | null; dueAmount: number; saleAmount?: number }[];
   bookings?: { customerName: string; customerPhone?: string | null }[];
   description?: string | null;
   project: { id?: string; name: string };
@@ -171,10 +172,10 @@ export default function RealEstateUnitsPage() {
                   const item = row as unknown as UnitRow;
                   return item.size ? `${item.size} ${item.sizeUnit || ""}` : "—";
                 } },
-                { key: "price", header: "Price", render: (v) => formatCurrency(v as number) },
+                { key: "price", header: "List / Sale Price", render: (_v, row) => { const u = row as unknown as UnitRow; const list = u.listPrice ?? u.price; const saleP = u.salePrice ?? u.sales?.[0]?.saleAmount; return <span>{formatCurrency(list)}{saleP != null && saleP !== list ? <span className="block text-xs font-semibold text-gray-700">Sale {formatCurrency(saleP)}</span> : null}</span>; } },
                 { key: "buyer", header: "Buyer", render: (_v, row) => { const u = row as unknown as UnitRow; const b = u.sales?.[0] || u.bookings?.[0]; return b ? `${b.customerName}${b.customerPhone ? ` (${b.customerPhone})` : ""}` : "—"; } },
                 { key: "due", header: "Due", render: (_v, row) => { const u = row as unknown as UnitRow; return u.sales?.[0] ? formatCurrency(u.sales[0].dueAmount) : "—"; } },
-                { key: "status", header: "Status", render: (v) => <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v === "AVAILABLE" ? "bg-green-50 text-green-700" : v === "BOOKED" ? "bg-amber-50 text-amber-700" : v === "HANDED_OVER" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>{String(v).replace("_", " ")}</span> },
+                { key: "status", header: "Status", render: (_v, row) => { const v = (row as unknown as UnitRow).effectiveStatus || (row as unknown as UnitRow).status; return ( <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v === "AVAILABLE" ? "bg-green-50 text-green-700" : v === "BOOKED" ? "bg-amber-50 text-amber-700" : v === "HANDED_OVER" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>{String(v).replace("_", " ")}</span>); } },
                 { key: "id", header: "Actions", render: (v, row) => (
                   <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                     <Link href={`/real-estate/units/${v}`} className="p-1.5 rounded-lg bg-green-50 text-green-600"><Eye className="w-3.5 h-3.5" /></Link>

@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { confirmAction } from "@/lib/feedback";
+import FlatDetailModal from "@/components/flat-detail-modal";
 import {
   AlertTriangle,
   Building2,
@@ -691,9 +692,10 @@ export function FlatReportPage({ mode }: { mode: "sale" | "collection" | "aging"
     unitNo: string;
     type: string;
     status: string;
-    price: number;
+    price: number; listPrice?: number; salePrice?: number | null; effectiveStatus?: string;
     project?: { name: string };
   }>>([]);
+  const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -729,6 +731,7 @@ export function FlatReportPage({ mode }: { mode: "sale" | "collection" | "aging"
 
   return (
     <div className="p-6">
+      <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
       <PageHeader title={titleMap[mode]} subtitle={subtitleMap[mode]} />
       <div className="grid grid-cols-4 gap-4 mb-6">
         <Stat label="Sales" value={sales.length} icon={FileText} />
@@ -745,12 +748,12 @@ export function FlatReportPage({ mode }: { mode: "sale" | "collection" | "aging"
             <tbody className="divide-y divide-gray-50">
               {rows.length === 0 && <EmptyRow colSpan={5} />}
               {units.map((unit) => (
-                <tr key={unit.id} className="hover:bg-amber-50">
+                <tr key={unit.id} onClick={() => setSelectedFlat(unit.id)} title="Click: full details popup" className="hover:bg-amber-50 cursor-pointer">
                   <td className="px-4 py-3">{unit.project?.name || "-"}</td>
-                  <td className="px-4 py-3 font-medium">{unit.unitNo}</td>
+                  <td className="px-4 py-3 font-bold text-amber-700">{unit.unitNo}</td>
                   <td className="px-4 py-3">{unit.type}</td>
-                  <td className="px-4 py-3">{unit.status}</td>
-                  <td className="px-4 py-3 font-semibold text-amber-700">{formatCurrency(unit.price)}</td>
+                  <td className="px-4 py-3">{unit.effectiveStatus || unit.status}</td>
+                  <td className="px-4 py-3 font-semibold text-amber-700">List {formatCurrency(unit.listPrice ?? unit.price)}{unit.salePrice != null && unit.salePrice !== (unit.listPrice ?? unit.price) ? <span className="block text-xs text-gray-700">Sale {formatCurrency(unit.salePrice)}</span> : null}</td>
                 </tr>
               ))}
             </tbody>
