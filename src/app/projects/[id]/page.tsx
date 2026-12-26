@@ -1147,7 +1147,7 @@ export default function ProjectDetailPage() {
 
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-amber-700">Material Cost (কাঁচামাল)</p>
+                <p className="text-xs font-semibold text-amber-700">Material Cost</p>
                 <Receipt className="w-4 h-4 text-amber-600" />
               </div>
               <p className="text-xl font-bold text-amber-950 mt-1">৳{formatCurrency(compTotalMaterial)}</p>
@@ -1158,7 +1158,7 @@ export default function ProjectDetailPage() {
 
             <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-teal-700">Labour Cost (মজুরি)</p>
+                <p className="text-xs font-semibold text-teal-700">Labour Cost</p>
                 <Receipt className="w-4 h-4 text-teal-600" />
               </div>
               <p className="text-xl font-bold text-teal-950 mt-1">৳{formatCurrency(compTotalLabour)}</p>
@@ -1239,8 +1239,8 @@ export default function ProjectDetailPage() {
                   <th className="px-3 py-3 text-right font-semibold">EST. QTY</th>
                   <th className="px-3 py-3 text-right font-semibold">UNIT RATE (৳)</th>
                   <th className="px-3 py-3 text-right font-semibold bg-amber-600/60">EST. BUDGET (৳)<br /><span className="text-[10px] font-normal text-amber-100">(Qty × Rate)</span></th>
-                  <th className="px-3 py-3 text-right font-semibold">MATERIAL (৳)<br /><span className="text-[10px] font-normal text-amber-100">(কাঁচামাল)</span></th>
-                  <th className="px-3 py-3 text-right font-semibold">LABOUR (৳)<br /><span className="text-[10px] font-normal text-amber-100">(মজুরি)</span></th>
+                  <th className="px-3 py-3 text-right font-semibold">MATERIAL (৳)<br /></th>
+                  <th className="px-3 py-3 text-right font-semibold">LABOUR (৳)<br /></th>
                   <th className="px-3 py-3 text-right font-semibold bg-amber-600/60">TOTAL COST (৳)<br /><span className="text-[10px] font-normal text-amber-100">(Mat + Lab)</span></th>
                   <th className="px-3 py-3 text-center font-semibold">VARIANCE & STATUS</th>
                   <th className="px-3 py-3 text-center font-semibold">ACTIONS</th>
@@ -1457,13 +1457,13 @@ export default function ProjectDetailPage() {
                 className="px-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400"
               >
                 <option value="all">All Categories</option>
-                <option value="Material">Material (কাঁচামাল)</option>
-                <option value="Labour">Labour / Worker (মজুরি)</option>
+                <option value="Material">Material</option>
+                <option value="Labour">Labour / Worker</option>
                 <option value="Designer">Designer / Architect Fee</option>
-                <option value="Contractor">Contractor (কন্ট্রাক্টর বিল)</option>
+                <option value="Contractor">Contractor Bill</option>
                 <option value="Utilities">Utilities & Fuel</option>
                 <option value="Site Logistics">Site Office & Logistics</option>
-                <option value="Other">Other / অন্যান্য</option>
+                <option value="Other">Other</option>
               </select>
             </div>
 
@@ -1940,7 +1940,7 @@ export default function ProjectDetailPage() {
 
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-amber-700">Material Cost (কাঁচামাল)</p>
+                <p className="text-xs font-semibold text-amber-700">Material Cost</p>
                 <Receipt className="w-4 h-4 text-amber-600" />
               </div>
               <p className="text-xl font-bold text-amber-950 mt-1">৳{formatCurrency(compTotalMaterial)}</p>
@@ -1951,7 +1951,7 @@ export default function ProjectDetailPage() {
 
             <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-teal-700">Labour Cost (মজুরি)</p>
+                <p className="text-xs font-semibold text-teal-700">Labour Cost</p>
                 <Receipt className="w-4 h-4 text-teal-600" />
               </div>
               <p className="text-xl font-bold text-teal-950 mt-1">৳{formatCurrency(compTotalLabour)}</p>
@@ -2457,7 +2457,7 @@ export default function ProjectDetailPage() {
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-medium text-gray-700">Unit (একক) *</label>
+                        <label className="block text-xs font-medium text-gray-700">Unit *</label>
                         <span className="text-[11px] text-gray-400">Quick select or type below:</span>
                       </div>
                       <input
@@ -2873,13 +2873,13 @@ export default function ProjectDetailPage() {
                     })}
                     className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white"
                   >
-                    <option value="Material">🧱 Material / Construction কাঁচামাল</option>
-                    <option value="Labour">👷 Labour / Worker মজুরি</option>
+                    <option value="Material">🧱 Material / Construction</option>
+                    <option value="Labour">👷 Labour / Worker</option>
                     <option value="Designer">📐 Designer / Architect Fee</option>
-                    <option value="Contractor">🏗️ Contractor বিল</option>
+                    <option value="Contractor">🏗️ Contractor Bill</option>
                     <option value="Utilities">⛽ Utilities & Fuel</option>
                     <option value="Site Logistics">🏢 Site Office & Logistics</option>
-                    <option value="Other">📌 Other / অন্যান্য</option>
+                    <option value="Other">📌 Other</option>
                   </select>
                 </div>
 

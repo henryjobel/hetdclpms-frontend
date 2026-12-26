@@ -269,11 +269,11 @@ export default function RealEstateSalesPage() {
                   <input type="number" min="0" value={form.downPayment} onChange={(e) => setForm({ ...form, downPayment: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Installment Count (kisti)</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Installment Count</label>
                   <input type="number" min="0" value={form.installmentCount} onChange={(e) => setForm({ ...form, installmentCount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Installment Amount (৳/kisti)</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Installment Amount (৳ per installment)</label>
                   <input type="number" min="0" value={form.installmentAmount} onChange={(e) => setForm({ ...form, installmentAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
@@ -304,9 +304,9 @@ export default function RealEstateSalesPage() {
               {scheduleLoading ? <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
               : !schedulePlan ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-gray-600">Ei sale-er installment plan ekhono nai.</p>
+                  <p className="text-sm text-gray-600">This sale has no installment plan yet.</p>
                   {scheduleSale.dueAmount > 0 && <div className="flex items-center gap-2">
-                    <label className="text-sm">Kisti (months)</label>
+                    <label className="text-sm">Installments (months)</label>
                     <input type="number" min="1" value={planMonths} onChange={(e) => setPlanMonths(e.target.value)} className="w-24 px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                     <button onClick={createPlanFromModal} className="px-4 py-2 rounded-lg bg-amber-500 text-white text-sm font-medium">Create Plan</button>
                   </div>}

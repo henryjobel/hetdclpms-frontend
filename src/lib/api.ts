@@ -272,7 +272,7 @@ export const realEstateApi = {
   deleteSale: (id: string) => api.delete(`/api/real-estate/sales/${id}`),
   createSaleInstallmentPlan: (id: string, data: unknown) => api.post(`/api/real-estate/sales/${id}/installment-plan`, data),
   getSaleInstallmentPlan: (id: string) => api.get(`/api/real-estate/sales/${id}/installment-plan`),
-  // Project hub (2026-12-24): one call for flats/customers/kisti/materials
+  // Project hub (2026-12-24): one call for flats/customers/installments/materials
   getProjectHub: (projectId: string) => api.get(`/api/real-estate/project-hub/${projectId}`, { params: { _t: Date.now() } }),
   seedDemo: (projectId?: string) => api.post("/api/real-estate/seed-demo", projectId ? { projectId } : {}),
   getMaterialChoices: (params?: Record<string, string>) => api.get("/api/real-estate/material-choices", { params }),

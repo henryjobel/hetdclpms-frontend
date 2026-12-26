@@ -53,7 +53,7 @@ export default function DeveloperAgreementPage() {
       const r = await developerAgreementsApi.getAll();
       setRows(r.data.data || []);
     } catch (err: any) {
-      setError(err?.response?.data?.error || "Developer agreement list load hoyni — backend deploy hoyeche kina check korun.");
+      setError(err?.response?.data?.error || "Could not load the developer agreement list. Please check that the backend is deployed.");
     } finally { setLoading(false); }
   }, []);
 
@@ -82,16 +82,16 @@ export default function DeveloperAgreementPage() {
       if (editingId) {
         const r = await developerAgreementsApi.update(editingId, payload);
         setRows((prev) => prev.map((x) => (x.id === editingId ? r.data.data : x)));
-        setNotice("Update hoyeche.");
+        setNotice("Updated successfully.");
       } else {
         const r = await developerAgreementsApi.create(payload);
         setRows((prev) => [r.data.data, ...prev.filter((x) => x.id !== r.data.data.id)]);
-        setNotice("Add hoyeche.");
+        setNotice("Added successfully.");
       }
       setForm(empty); setEditingId(null);
       await load();
     } catch (err: any) {
-      setError(err?.response?.data?.error || "Save hoyni");
+      setError(err?.response?.data?.error || "Could not save");
     } finally { setSaving(false); }
   }
 
@@ -116,10 +116,10 @@ export default function DeveloperAgreementPage() {
       await developerAgreementsApi.delete(deleteTarget.id);
       setRows((prev) => prev.filter((x) => x.id !== deleteTarget.id));
       if (editingId === deleteTarget.id) { setEditingId(null); setForm(empty); }
-      setDeleteTarget(null); setNotice("Delete hoyeche.");
+      setDeleteTarget(null); setNotice("Deleted successfully.");
       await load();
     } catch (err: any) {
-      setError(err?.response?.data?.error || "Delete hoyni");
+      setError(err?.response?.data?.error || "Could not delete");
     } finally { setDeleting(false); }
   }
 
@@ -132,7 +132,7 @@ export default function DeveloperAgreementPage() {
         <h1 className="text-2xl font-bold">Developer Agreement — Project-wise Land Owner Info</h1>
         <p className="text-sm text-muted-foreground">
           Project name, type (Residential / Commercial / Plot), address, number of flat/floor, size,
-          price per flat/floor ar per sft — total price auto hisab hobe.
+          price per flat/floor and per sft — the total price is calculated automatically.
         </p>
         {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         {notice && <div className="rounded-md bg-green-50 p-3 text-sm text-green-700">{notice}</div>}
@@ -143,7 +143,7 @@ export default function DeveloperAgreementPage() {
             <form onSubmit={submit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="text-sm">Linked Project (optional)
                 <select className={inp} value={form.projectId} onChange={(e) => pickProject(e.target.value)}>
-                  <option value="">— Project select korun (optional) —</option>
+                  <option value="">— Select a project (optional) —</option>
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </label>
@@ -205,7 +205,7 @@ export default function DeveloperAgreementPage() {
                     className="rounded-md border px-4 py-2 text-sm hover:bg-muted">Cancel edit</button>
                 )}
                 <span className="text-xs text-muted-foreground">
-                  Total hisab: price per flat × flat songkhya; na thakle size × price per sft × flat/floor.
+                  Total calculation: price per flat × number of flats; if not set, size × price per sft × flats/floors.
                 </span>
               </div>
             </form>
@@ -214,7 +214,7 @@ export default function DeveloperAgreementPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Project-wise Land Owner Info ({rows.length}) — Sob Total: {formatCurrency(grandTotal)}</CardTitle>
+            <CardTitle>Project-wise Land Owner Info ({rows.length}) — Grand Total: {formatCurrency(grandTotal)}</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? <Loader2 className="animate-spin" /> : (
@@ -251,7 +251,7 @@ export default function DeveloperAgreementPage() {
                     ))}
                     {!rows.length && (
                       <tr><td colSpan={10} className="py-4 text-muted-foreground">
-                        Kono developer agreement nai — uporer form diye prothom ta add korun.
+                        No developer agreements yet — add the first one using the form above.
                       </td></tr>
                     )}
                   </tbody>
@@ -267,7 +267,7 @@ export default function DeveloperAgreementPage() {
           <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl">
             <h2 className="text-base font-semibold">Delete developer agreement?</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">{deleteTarget.projectName}</span> ({typeLabel(deleteTarget.projectType)}) delete korben?
+              Delete <span className="font-medium text-foreground">{deleteTarget.projectName}</span> ({typeLabel(deleteTarget.projectType)})?
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" disabled={deleting} onClick={() => setDeleteTarget(null)}

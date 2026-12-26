@@ -364,7 +364,7 @@ export default function BOQPage() {
 
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-amber-700">Material Cost (কাঁচামাল)</p>
+                <p className="text-xs font-semibold text-amber-700">Material Cost</p>
                 <Receipt className="w-4 h-4 text-amber-600" />
               </div>
               <p className="text-xl font-bold text-amber-950 mt-1">৳{formatCurrency(totalMaterial)}</p>
@@ -375,7 +375,7 @@ export default function BOQPage() {
 
             <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-teal-700">Labour Cost (মজুরি)</p>
+                <p className="text-xs font-semibold text-teal-700">Labour Cost</p>
                 <Receipt className="w-4 h-4 text-teal-600" />
               </div>
               <p className="text-xl font-bold text-teal-950 mt-1">৳{formatCurrency(totalLabour)}</p>
@@ -591,11 +591,11 @@ export default function BOQPage() {
                     </th>
                     <th className="px-3 py-3 text-right font-semibold">
                       MATERIAL (৳)<br />
-                      <span className="text-[10px] font-normal text-amber-100">(কাঁচামাল)</span>
+                      
                     </th>
                     <th className="px-3 py-3 text-right font-semibold">
                       LABOUR (৳)<br />
-                      <span className="text-[10px] font-normal text-amber-100">(মজুরি)</span>
+                      
                     </th>
                     <th className="px-3 py-3 text-right font-semibold bg-amber-600/60">
                       TOTAL COST (৳)<br />
@@ -790,7 +790,7 @@ export default function BOQPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-medium text-gray-700">
-                      Unit (একক) *
+                      Unit *
                     </label>
                     <span className="text-[11px] text-gray-400">Quick select or type below:</span>
                   </div>
@@ -824,7 +824,7 @@ export default function BOQPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Estimated Quantity (পরিমাণ)</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Estimated Quantity</label>
                   <input
                     type="number"
                     min="0"
@@ -836,7 +836,7 @@ export default function BOQPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Estimated Unit Rate (৳ একক দর)</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Estimated Unit Rate (৳)</label>
                   <input
                     type="number"
                     min="0"

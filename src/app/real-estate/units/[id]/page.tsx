@@ -60,10 +60,10 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
     finally { setBusy(false); }
   }
   async function collect(amount: number) {
-    if (!data?.sale) { showToast("Ei flat-e sale nai, collect kora jabe na", "error"); return; }
-    if (!(amount > 0)) { showToast("Collect amount likhun (0-er beshi)", "error"); return; }
+    if (!data?.sale) { showToast("This flat has no sale, so no payment can be collected", "error"); return; }
+    if (!(amount > 0)) { showToast("Please enter a collect amount greater than 0", "error"); return; }
     const due = Number(data.paymentSummary?.due ?? data.sale.dueAmount ?? 0);
-    if (due > 0 && amount > due) { showToast(`Due ${formatCurrency(due)}-er beshi collect kora jabe na`, "error"); return; }
+    if (due > 0 && amount > due) { showToast(`You cannot collect more than the due amount of ${formatCurrency(due)}`, "error"); return; }
     setBusy(true);
     try { await realEstateApi.collectSale(data.sale.id, { amount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
     catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
@@ -127,7 +127,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
             <p>List: {formatCurrency(ps.listPrice ?? data.listPrice ?? data.price)} · Sale Total: {formatCurrency(ps.total)} · Down: {formatCurrency(ps.downPayment)}</p>
             <p>Paid: <span className="text-green-700 font-medium">{formatCurrency(ps.paid)}</span> · <span className="text-red-600 font-medium">Due: {formatCurrency(ps.due)}</span></p>
             {ps.total > 0 && <div className="h-2 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-green-500 rounded-full" style={{ width: `${Math.min(100, Math.round((ps.paid / ps.total) * 100))}%` }} /></div>}
-            <p>Next Kisti: {fmtDate(ps.nextDueDate)} {ps.nextDueAmount ? `(${formatCurrency(ps.nextDueAmount)})` : ""}</p>
+            <p>Next Installment: {fmtDate(ps.nextDueDate)} {ps.nextDueAmount ? `(${formatCurrency(ps.nextDueAmount)})` : ""}</p>
             <p>Last Payment: {fmtDate(ps.lastPaymentDate)}</p>
             {ps.due > 0 && <div className="flex gap-2 pt-2">
               <input value={collectAmt} onChange={(e) => setCollectAmt(e.target.value)} placeholder="Collect amount" type="number" min="0" step="any"
@@ -157,7 +157,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
                   <td className="p-3">{r.remaining > 0 && <button disabled={busy} onClick={() => collect(r.remaining)}
                     className="px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs">Collect</button>}</td>
                 </tr>))}</tbody></table>
-          ) : <p className="p-6 text-sm text-gray-500">No installment schedule. Sale-er somoy installment count dile auto schedule toiri hobe.</p>}
+          ) : <p className="p-6 text-sm text-gray-500">No installment schedule. Enter an installment count at sale time and the schedule will be created automatically.</p>}
         </CardContent></Card>
     </MainLayout>
   );
