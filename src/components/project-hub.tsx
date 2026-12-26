@@ -228,8 +228,8 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
       { label: "Sales Value", value: formatCurrency(totals.salesValue), sub: `Paid ${formatCurrency(totals.paid)}`, icon: Wallet, tone: "text-green-600 bg-green-50" },
       { label: "Total Due", value: formatCurrency(totals.due), sub: totals.overdueCount ? `${totals.overdueCount} installments overdue · ${formatCurrency(totals.overdueAmount)}` : "No overdue installments", icon: HandCoins, tone: "text-red-600 bg-red-50" },
     ];
-    const overdueAll = installments.filter((r) => r.overdue); const overdue = overdueAll.slice(0, 5);
-    const upcomingAll = installments.filter((r) => !r.overdue && r.remaining > 0); const upcoming = upcomingAll.slice(0, 5);
+    const overdue = installments.filter((r) => r.overdue).slice(0, 8);
+    const upcoming = installments.filter((r) => !r.overdue && r.remaining > 0).slice(0, 8);
     return (
       <div className="space-y-5">
         {header}{banner}
@@ -252,7 +252,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
         )}
         {(overdue.length > 0 || upcoming.length > 0) && (
           <div className="grid lg:grid-cols-2 gap-4">
-            {[{ title: `Overdue Installments (${overdueAll.length})`, rows: overdue, red: true, more: overdueAll.length - overdue.length }, { title: `Upcoming Installments (${upcomingAll.length})`, rows: upcoming, red: false, more: upcomingAll.length - upcoming.length }].map((g) => (
+            {[{ title: "Overdue Installments", rows: overdue, red: true }, { title: "Upcoming Installments", rows: upcoming, red: false }].map((g) => (
               <Card key={g.title}><CardHeader><CardTitle>{g.title}</CardTitle></CardHeader>
                 <CardContent className="p-0">
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
@@ -265,13 +265,12 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                       <span className={`font-bold ${g.red ? "text-red-600" : "text-gray-800"}`}>{formatCurrency(r.remaining)}</span>
                     </div>
                   )) : <p className="p-5 text-sm text-gray-500">Nothing here yet.</p>}
-                  {g.more > 0 && <p className="px-5 py-2.5 text-xs text-gray-400">+ {g.more} more in the Installments tab</p>}
                 </CardContent></Card>
             ))}
           </div>
         )}
         {/* Existing Team & Flats content stays accessible inside Overview */}
-        <ProjectOverview projectId={projectId} compact />
+        <ProjectOverview projectId={projectId} />
       </div>
     );
   }

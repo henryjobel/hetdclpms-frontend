@@ -205,13 +205,13 @@ function DropdownItem({ item, onClose, pathname }: { item: NavChild; onClose: ()
       >
         <button className={cn(
           "w-full flex items-center justify-between px-4 py-2 text-sm hover:bg-gray-50",
-          active ? "text-amber-700 bg-amber-50" : "text-gray-700"
+          active ? "text-violet-700 bg-violet-50" : "text-gray-700"
         )}>
           {item.label}
           <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
         </button>
         {subOpen && (
-          <div className="absolute left-full top-0 w-52 bg-white rounded-2xl shadow-[0_28px_60px_-24px_rgba(11,31,58,0.45)] border border-gray-200/80 py-2 z-[60]">
+          <div className="absolute left-full top-0 w-52 bg-white rounded-lg shadow-lg border border-gray-100 py-1 z-[60]">
             {item.children.map((sub) => (
               <Link
                 key={sub.label}
@@ -219,7 +219,7 @@ function DropdownItem({ item, onClose, pathname }: { item: NavChild; onClose: ()
                 onClick={onClose}
                 className={cn(
                   "flex items-center gap-2 px-4 py-2 text-sm hover:bg-gray-50",
-                  sub.href === pathname ? "text-amber-700 bg-amber-50" : "text-gray-700"
+                  sub.href === pathname ? "text-violet-700 bg-violet-50" : "text-gray-700"
                 )}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-400 flex-shrink-0" />
@@ -238,7 +238,7 @@ function DropdownItem({ item, onClose, pathname }: { item: NavChild; onClose: ()
       onClick={onClose}
       className={cn(
         "block px-4 py-2 text-sm hover:bg-gray-50",
-        item.href === pathname ? "text-amber-700 bg-amber-50 font-medium" : "text-gray-700"
+        item.href === pathname ? "text-violet-700 bg-violet-50 font-medium" : "text-gray-700"
       )}
     >
       {item.label}
@@ -279,10 +279,10 @@ function NavDropdownItem({ item, pathname }: { item: NavItem; pathname: string }
       <button
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap",
+          "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
           active
-            ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-[0_10px_24px_-10px_rgba(185,143,46,0.9)]"
-            : "text-slate-200 hover:bg-white/10 hover:text-white"
+            ? "bg-violet-600 text-white hover:bg-violet-700"
+            : "text-gray-700 hover:bg-gray-100"
         )}
       >
         {item.icon && <item.icon className="w-4 h-4 flex-shrink-0" />}
@@ -291,7 +291,7 @@ function NavDropdownItem({ item, pathname }: { item: NavItem; pathname: string }
       </button>
 
       {open && (
-        <div className="absolute top-full left-0 min-w-[190px] bg-white rounded-2xl shadow-[0_28px_60px_-24px_rgba(11,31,58,0.45)] border border-gray-200/80 py-2 z-50">
+        <div className="absolute top-full left-0 min-w-[190px] bg-white rounded-lg shadow-lg border border-gray-100 py-1 z-50">
           {item.children?.map((child) => (
             <DropdownItem key={child.label} item={child} pathname={pathname} onClose={() => setOpen(false)} />
           ))}
@@ -321,7 +321,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <Loader2 className="w-8 h-8 animate-spin text-amber-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
       </div>
     );
   }
@@ -329,18 +329,18 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
   if (!user) return null;
 
   return (
-    <div className="min-h-screen">
-      <header className="bg-[#0b1f3a]/95 backdrop-blur-xl border-b border-amber-400/30 shadow-[0_18px_44px_-28px_rgba(11,31,58,0.9)] sticky top-0 z-40">
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
         <div className="flex items-center gap-2 px-3 py-2 overflow-visible">
           <Link href="/project-module" className="mr-2 flex-shrink-0">
-            <div className="w-11 h-11 rounded-2xl border border-amber-300/50 flex items-center justify-center bg-gradient-to-br from-amber-300 to-amber-600 shadow-[0_12px_28px_-10px_rgba(185,143,46,0.9)]" aria-label="Project module home">
-              <Building2 className="w-5 h-5 text-white" aria-hidden="true" />
+            <div className="w-10 h-10 rounded-full border-2 border-gray-200 flex items-center justify-center bg-white" aria-label="Project module home">
+              <Building2 className="w-5 h-5 text-gray-600" aria-hidden="true" />
             </div>
           </Link>
 
           <Link
             href="/"
-            className="mr-2 flex flex-shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2 text-sm font-bold text-white shadow-[0_10px_24px_-10px_rgba(185,143,46,0.9)] transition hover:brightness-110"
+            className="mr-2 flex flex-shrink-0 items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-violet-700"
             title="Go to main dashboard / home"
             aria-label="Go to main dashboard / home"
           >
@@ -365,7 +365,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
                   if (e.key === "Escape") setSearch("");
                 }}
                 placeholder="Search Modules..."
-                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-violet-400"
               />
               {searchQuery && (
                 <div className="absolute right-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-xl py-1 z-[100]">
@@ -377,7 +377,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
                       key={`${item.group}-${item.label}-${item.href}`}
                       href={item.href}
                       onClick={() => setSearch("")}
-                      className="block px-3 py-2 hover:bg-amber-50"
+                      className="block px-3 py-2 hover:bg-violet-50"
                     >
                       <span className="block text-[11px] text-gray-400">{item.group}</span>
                       <span className="block text-sm text-gray-700">{item.label}</span>
@@ -386,16 +386,16 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
                 </div>
               )}
             </div>
-            <Link href="/settings" className="p-2 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white transition-colors" title="Settings">
+            <Link href="/settings" className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" title="Settings">
               <Settings className="w-4 h-4" />
             </Link>
-            <Link href="/" className="p-2 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white transition-colors" title="Dashboard">
+            <Link href="/" className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" title="Dashboard">
               <LayoutGrid className="w-4 h-4" />
             </Link>
-            <Link href="/accounts/pending-approvals" className="p-2 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white transition-colors" title="Pending Approvals">
+            <Link href="/accounts/pending-approvals" className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" title="Pending Approvals">
               <Bell className="w-4 h-4" />
             </Link>
-            <Link href="/users" className="p-2 rounded-xl text-slate-300 hover:bg-white/10 hover:text-white transition-colors" title="Users">
+            <Link href="/users" className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors" title="Users">
               <UserCircle className="w-4 h-4" />
             </Link>
           </div>
