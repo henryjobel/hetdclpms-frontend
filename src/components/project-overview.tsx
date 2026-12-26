@@ -13,13 +13,15 @@ const inp = "w-full rounded-md border px-3 py-2 text-sm bg-background";
 // Everything about one project in one place: flats count/price/sell,
 // who is working (contractor/consultant/engineer/accountant/supplier),
 // buyer + down payment + installments, budget/payments, day-to-day account.
-export default function ProjectOverview({ projectId }: { projectId: string }) {
+export default function ProjectOverview({ projectId, compact = false }: { projectId: string; compact?: boolean }) {
   const [ov, setOv] = useState<any>(null);
   const [error, setError] = useState("");
   const [removeTarget, setRemoveTarget] = useState<any>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
   const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [showAllDay, setShowAllDay] = useState(false);
   const [form, setForm] = useState<any>({ partyType: "CONTRACTOR", name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" });
   const load = useCallback(async () => {
     try { const r = await directoriesApi.getProjectOverview(projectId); setOv(r.data.data); }
@@ -56,13 +58,12 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4">
       {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["Total Budget", ov.totals.budget], ["Flats Sold / Total", `${ov.totals.flatsSold}/${ov.totals.flatsTotal}`], ["Flat List Value", ov.totals.listValue], ["Sell Value", ov.totals.sellValue],
-          ["Collected", ov.totals.collected], ["Due", ov.totals.due], ["Team Contract / Paid", `${formatCurrency(ov.totals.partyContract)} / ${formatCurrency(ov.totals.partyPaid)}`], ["Expense", ov.totals.expenseTotal]].map(([l, v]: any) => (
+      {!compact && <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[["Total Budget", ov.totals.budget], ["Collected", ov.totals.collected], ["Due", ov.totals.due], ["Expense", ov.totals.expenseTotal]].map(([l, v]: any) => (
           <Card key={l}><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">{l}</CardTitle></CardHeader>
             <CardContent className="text-lg font-bold">{typeof v === "number" ? formatCurrency(v) : v}</CardContent></Card>))}
-      </div>
-      <Card><CardHeader><CardTitle>Project Team — Who Is Working</CardTitle></CardHeader><CardContent>
+      </div>}
+      <Card><CardHeader><div className="flex items-center justify-between"><CardTitle>Project Team</CardTitle><button onClick={() => setShowForm(!showForm)} className="flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600"><Plus className="h-3.5 w-3.5" /> Add Team Member</button></div></CardHeader><CardContent>
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Type</th><th>Name</th><th>Role/Company</th><th>Phone</th><th>Contract</th><th>Paid</th><th>Due</th><th /></tr></thead>
         <tbody>
           {ov.parties.map((p: any) => <tr key={p.id} className="border-b"><td className="py-2"><Badge>{p.partyType}</Badge></td><td className="font-medium">{p.name}</td><td>{p.role || p.company || "-"}</td><td>{p.phone || "-"}</td><td>{formatCurrency(p.contractValue)}</td><td>{formatCurrency(p.paidAmount)}</td><td>{formatCurrency(p.contractValue - p.paidAmount)}</td>
@@ -71,7 +72,7 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
           {ov.designRecords.filter((d: any) => d.consultant).map((d: any) => <tr key={d.id} className="border-b"><td className="py-2"><Badge>CONSULTANT</Badge></td><td className="font-medium">{d.consultant.name}</td><td>{d.consultant.company || d.consultant.consultantType}</td><td>{d.consultant.phone || "-"}</td><td>{formatCurrency(d.feeAmount)}</td><td>{formatCurrency(d.paidAmount)}</td><td>{formatCurrency(d.feeAmount - d.paidAmount)}</td><td /></tr>)}
           {!ov.parties.length && !ov.contractorAssigns.length && <tr><td colSpan={8} className="py-3 text-muted-foreground">No one added yet — add someone below.</td></tr>}
         </tbody></table></div>
-        <form onSubmit={addParty} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+        {showForm && <form onSubmit={addParty} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
           <select className={inp} value={form.partyType} onChange={(e) => setForm({ ...form, partyType: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           <input className={inp} placeholder="Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className={inp} placeholder="Company" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
@@ -80,25 +81,26 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
           <input className={inp} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <input className={inp} type="number" min="0" placeholder="Contract value" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
           <input className={inp} type="number" min="0" placeholder="Paid" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} />
-          <button className="flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" /> Project-e add koro</button>
-        </form>
+          <button className="flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" /> Add to Project</button>
+        </form>}
       </CardContent></Card>
       <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
-      <Card><CardHeader><CardTitle>Flats ({ov.totals.flatsTotal}) &amp; Buyers — price, sale, down payment, installments <span className="text-xs font-normal text-gray-400">— click a flat row for full details</span></CardTitle></CardHeader><CardContent>
+      {!compact && <><Card><CardHeader><CardTitle>Flats ({ov.totals.flatsTotal}) &amp; Buyers — price, sale, down payment, installments <span className="text-xs font-normal text-gray-400">— click a flat row for full details</span></CardTitle></CardHeader><CardContent>
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Flat</th><th>List Price</th><th>Status</th><th>Buyer</th><th>Phone</th><th>Sell Price</th><th>Down Payment</th><th>Paid</th><th>Due</th><th>Installment</th></tr></thead>
         <tbody>{ov.flats.map((f: any) => <tr key={f.unitId} onClick={() => setSelectedFlat(f.unitId)} title="Click for full details (buyer, down payment, installments, paid/due)" className="border-b cursor-pointer hover:bg-amber-50/60"><td className="py-2 font-bold text-amber-700">{f.unitNo} ({f.type})</td><td>{formatCurrency(f.listPrice)}</td><td><Badge>{f.effectiveStatus || f.status}</Badge></td>
           <td>{f.buyer?.name || "-"}</td><td>{f.buyer?.phone || "-"}</td><td>{f.buyer?.sellPrice != null ? formatCurrency(f.buyer.sellPrice) : f.salePrice != null ? formatCurrency(f.salePrice) : "-"}</td>
           <td>{f.buyer?.downPayment != null ? formatCurrency(f.buyer.downPayment) : "-"}</td><td>{f.buyer?.paidAmount != null ? formatCurrency(f.buyer.paidAmount) : "-"}</td>
           <td>{f.buyer?.dueAmount != null ? formatCurrency(f.buyer.dueAmount) : "-"}</td>
-          <td>{f.buyer?.installmentCount ? `${f.buyer.installmentCount} x ${formatCurrency(f.buyer.installmentAmount || 0)}` : f.installment ? `${f.installment.schedule.length} installments` : "-"}</td></tr>)}
+          <td>{f.buyer?.installmentCount && f.buyer?.installmentAmount ? `${f.buyer.installmentCount} x ${formatCurrency(f.buyer.installmentAmount)}` : f.buyer?.installmentCount ? `${f.buyer.installmentCount} milestones` : f.installment ? `${f.installment.schedule.length} installments` : "-"}</td></tr>)}
           {!ov.flats.length && <tr><td colSpan={10} className="py-4 text-muted-foreground">No flats/units in this project yet — add one from Real Estate Units.</td></tr>}</tbody></table></div>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>Day-to-Day Account</CardTitle></CardHeader><CardContent>
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Date</th><th>In/Out</th><th>Source</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
-        <tbody>{ov.dayBook.slice(0, 100).map((d: any, i: number) => <tr key={i} className="border-b"><td className="py-2">{new Date(d.date).toLocaleDateString()}</td>
+        <tbody>{ov.dayBook.slice(0, showAllDay ? 100 : 10).map((d: any, i: number) => <tr key={i} className="border-b"><td className="py-2">{new Date(d.date).toLocaleDateString()}</td>
           <td><Badge variant={d.kind === "IN" ? "default" : "gray"}>{d.kind}</Badge></td><td>{d.source}</td><td>{d.description}</td><td>{formatCurrency(d.amount)}</td><td>{d.status}</td></tr>)}
           {!ov.dayBook.length && <tr><td colSpan={6} className="py-4 text-muted-foreground">No transactions found.</td></tr>}</tbody></table></div>
-      </CardContent></Card>
+        {ov.dayBook.length > 10 && <button onClick={() => setShowAllDay(!showAllDay)} className="mt-3 text-sm font-semibold text-amber-600 hover:underline">{showAllDay ? "Show less" : `Show all ${ov.dayBook.length} entries`}</button>}
+      </CardContent></Card></>}
 
       {removeTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm remove team member">

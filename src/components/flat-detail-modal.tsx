@@ -236,11 +236,20 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
       This project has no flat/land units yet. Add a flat from the Flats tab, or add a unit in the Real Estate module.
     </div>
   );
+  const sorted = [...units].sort((a, b) => String(a.unitNo || "").localeCompare(String(b.unitNo || ""), undefined, { numeric: true }));
+  const count = (st: string) => units.filter((u) => String(u.effectiveStatus || u.status || "").toUpperCase() === st).length;
   return (
     <>
-      <p className="text-xs text-gray-400 mb-3">Click a flat/land unit to see full details — buyer, down payment, installments, paid/due amounts, and schedule.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <p className="text-xs text-gray-400">Click a flat/land unit to see full details — buyer, down payment, installments, paid/due amounts, and schedule.</p>
+        <div className="flex gap-2 text-xs font-semibold">
+          <span className="rounded-full bg-blue-50 text-blue-700 px-2.5 py-1">Sold {count("SOLD")}</span>
+          <span className="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1">Booked {count("BOOKED")}</span>
+          <span className="rounded-full bg-green-50 text-green-700 px-2.5 py-1">Available {count("AVAILABLE")}</span>
+        </div>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-        {units.map((u) => {
+        {sorted.map((u) => {
           const s = u.sale || arr(u.sales).find((x: any) => String(x.status || "").toUpperCase() !== "CANCELLED")
             || u.booking || arr(u.bookings).find((x: any) => String(x.status || "").toUpperCase() === "ACTIVE");
           const st = String(u.effectiveStatus || u.status || "").toUpperCase();
