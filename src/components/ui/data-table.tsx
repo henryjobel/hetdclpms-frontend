@@ -23,28 +23,28 @@ export function DataTable<T extends Record<string, unknown>>({
 }: DataTableProps<T>) {
   return (
     <div className={cn("overflow-x-auto", className)}>
-      <table className="min-w-full divide-y divide-gray-200">
-        <thead className="bg-gray-50">
+      <table className="min-w-full">
+        <thead>
           <tr>
             {columns.map((col) => (
               <th
                 key={String(col.key)}
-                className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider"
+                className="px-5 py-3.5 text-left"
               >
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="bg-white divide-y divide-gray-100">
+        <tbody className="bg-white">
           {data.map((row, idx) => (
             <tr
               key={idx}
               onClick={() => onRowClick?.(row)}
-              className={cn("hover:bg-gray-50 transition-colors", onRowClick && "cursor-pointer")}
+              className={cn("transition-colors", onRowClick && "cursor-pointer")}
             >
               {columns.map((col) => (
-                <td key={String(col.key)} className={cn("px-4 py-3 text-sm text-gray-700 whitespace-nowrap", col.className)}>
+                <td key={String(col.key)} className={cn("px-5 py-3.5 text-sm text-gray-700 whitespace-nowrap", col.className)}>
                   {col.render
                     ? col.render(row[col.key as keyof T], row)
                     : String(row[col.key as keyof T] ?? "")}
@@ -54,7 +54,7 @@ export function DataTable<T extends Record<string, unknown>>({
           ))}
           {data.length === 0 && (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400 text-sm">
+              <td colSpan={columns.length} className="px-5 py-12 text-center text-gray-400 text-sm font-medium">
                 No data found
               </td>
             </tr>

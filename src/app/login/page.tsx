@@ -43,20 +43,20 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-amber-50 via-white to-amber-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[radial-gradient(1000px_560px_at_80%_-10%,rgba(185,143,46,0.35),transparent_60%),linear-gradient(150deg,#081830_0%,#0b1f3a_55%,#17365e_100%)] flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-amber-500 rounded-2xl shadow-lg mb-4">
+          <div className="inline-flex items-center justify-center w-[72px] h-[72px] bg-gradient-to-br from-amber-300 to-amber-600 rounded-[22px] shadow-[0_24px_50px_-18px_rgba(185,143,46,0.9)] ring-1 ring-white/40 mb-5">
             <Building2 className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">HET PMS</h1>
-          <p className="text-sm text-gray-500 mt-1">Property Management System</p>
+          <h1 className="text-[28px] font-extrabold tracking-tight text-white">HET PMS</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200/90 mt-2">Property Management System</p>
         </div>
 
         {/* Card */}
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8">
-          <h2 className="text-xl font-semibold text-gray-800 mb-6">Sign In</h2>
+        <div className="bg-white/95 backdrop-blur rounded-[26px] shadow-[0_40px_90px_-32px_rgba(0,0,0,0.65)] border border-white/60 p-9">
+          <h2 className="text-xl font-extrabold tracking-tight text-gray-900 mb-6">Sign In</h2>
 
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
@@ -109,7 +109,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white font-semibold rounded-lg text-sm transition-colors flex items-center justify-center gap-2"
+              className="w-full py-3 bg-gradient-to-r from-[#0b1f3a] to-[#1d3a5f] hover:brightness-125 disabled:opacity-60 text-white font-bold rounded-xl shadow-[0_16px_34px_-16px_rgba(11,31,58,0.8)] text-sm transition-colors flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

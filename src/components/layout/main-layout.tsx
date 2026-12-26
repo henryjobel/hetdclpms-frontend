@@ -23,7 +23,7 @@ export function MainLayout({ children, title, subtitle }: MainLayoutProps) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50" role="status" aria-label="Loading dashboard">
+      <div className="min-h-screen" role="status" aria-label="Loading dashboard">
         <div className="fixed inset-y-0 left-0 w-80 bg-white border-r border-gray-200 p-6 space-y-4">
           <Skeleton className="h-10 w-48" />
           {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
@@ -42,15 +42,15 @@ export function MainLayout({ children, title, subtitle }: MainLayoutProps) {
   if (!user) return null;
 
   if (pathname.startsWith("/project-module/")) {
-    return <div className="p-6">{children}</div>;
+    return <div className="px-8 py-7">{children}</div>;
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       <Sidebar />
       <div className="ml-80 flex flex-col min-h-screen">
         <Header title={title} subtitle={subtitle} />
-        <main className="flex-1 p-6">{children}</main>
+        <main className="flex-1 px-8 py-7">{children}</main>
       </div>
     </div>
   );
