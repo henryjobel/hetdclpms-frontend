@@ -159,8 +159,7 @@ const PRIORITY_MAP: Record<string, string> = {
   HIGH: "bg-red-100 text-red-700",
 };
 
-const MAIN_TABS = [...HUB_TABS, "Team & Flats"];
-const MORE_TABS = ["Dashboard", "Flat/Land", "BOQ", "BOQ Comparison", "Task", "Expenses", "Account Book", "Quotation", "Users", "Details"];
+const TABS = [...HUB_TABS, "Team & Flats", "Dashboard", "BOQ", "Task", "Expenses", "Account Book", "Users", "Details", "Flat/Land", "BOQ Comparison", "Quotation"];
 
 // ─────────────────────── Input helpers ───────────────────────────────────────
 function Inp(props: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
@@ -188,7 +187,6 @@ export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user: authUser } = useAuth();
   const [tab, setTab] = useState("Overview");
-  const [moreOpen, setMoreOpen] = useState(false);
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -914,32 +912,15 @@ export default function ProjectDetailPage() {
       </div>
 
       {/* Tabs */}
-      <div className="relative flex items-center gap-1 border-b border-gray-200 mb-5 overflow-x-auto">
-        {MAIN_TABS.map((t) => (
-          <button key={t} onClick={() => { setTab(t); setMoreOpen(false); }}
-            className={cn("px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+      <div className="flex border-b border-gray-200 mb-5 overflow-x-auto">
+        {TABS.map((t) => (
+          <button key={t} onClick={() => setTab(t)}
+            className={cn("px-5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
               tab === t ? "border-b-2 border-amber-500 text-amber-600" : "text-gray-500 hover:text-gray-700"
             )}>
             {t}
           </button>
         ))}
-        <div className="relative ml-auto">
-          <button onClick={() => setMoreOpen(!moreOpen)}
-            className={cn("px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
-              MORE_TABS.includes(tab) ? "border-b-2 border-amber-500 text-amber-600" : "text-gray-500 hover:text-gray-700")}>
-            {MORE_TABS.includes(tab) ? tab : "More"} ▾
-          </button>
-          {moreOpen && (
-            <div className="absolute right-0 top-full z-40 mt-1 w-52 rounded-xl border border-gray-200 bg-white py-1.5 shadow-xl">
-              {MORE_TABS.map((t) => (
-                <button key={t} onClick={() => { setTab(t); setMoreOpen(false); }}
-                  className={cn("block w-full px-4 py-2 text-left text-sm hover:bg-amber-50", tab === t ? "font-bold text-amber-600" : "text-gray-600")}>
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
       {/* ══ DASHBOARD ══════════════════════════════════════════════════════════ */}
@@ -1929,6 +1910,10 @@ export default function ProjectDetailPage() {
         <div className="bg-white rounded-xl border border-gray-100 p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-gray-700">Flat / Land Units</h2>
+            <div className="flex items-center gap-3 text-xs">
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-green-400" /> Sold ({project.soldUnits})</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-gray-200" /> Available ({Math.max(0, (project.totalUnits || 0) - (project.soldUnits || 0))})</span>
+            </div>
           </div>
           <ProjectFlatGrid projectId={project.id} />
           <div className="mt-4 pt-4 border-t border-gray-100">

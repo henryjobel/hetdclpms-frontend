@@ -1,107 +1,31 @@
 @import "tailwindcss";
 
-/* HET PMS premium design system — deep navy + refined gold on soft slate.
-   Amber utilities across the app map to the gold scale, gray to slate,
-   so every existing screen inherits the same premium palette. */
-@theme {
-  --font-sans: "Inter", ui-sans-system, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-amber-50: #fbf7ea;
-  --color-amber-100: #f5ead0;
-  --color-amber-200: #ead9a8;
-  --color-amber-300: #ddc078;
-  --color-amber-400: #cda94e;
-  --color-amber-500: #b98f2e;
-  --color-amber-600: #9c761f;
-  --color-amber-700: #7d5d18;
-  --color-amber-800: #5f4712;
-  --color-amber-900: #42300c;
-  --color-gray-50: #f6f8fb;
-  --color-gray-100: #eef2f7;
-  --color-gray-200: #dde5ef;
-  --color-gray-300: #c3d0e0;
-  --color-gray-400: #93a5bb;
-  --color-gray-500: #6b7f98;
-  --color-gray-600: #4f637c;
-  --color-gray-700: #3b4d63;
-  --color-gray-800: #24344a;
-  --color-gray-900: #12233c;
-}
-
 :root {
-  --background: #eef2f7;
-  --foreground: #12233c;
-  --navy: #0b1f3a;
-  --gold: #b98f2e;
+  --background: #f9fafb;
+  --foreground: #111827;
 }
-
-* { box-sizing: border-box; }
 
 body {
-  background:
-    radial-gradient(1200px 500px at 85% -10%, rgba(185, 143, 46, 0.10), transparent 60%),
-    radial-gradient(900px 480px at -10% 0%, rgba(11, 31, 58, 0.08), transparent 55%),
-    linear-gradient(180deg, #f4f7fb 0%, #e9eef5 100%);
-  background-attachment: fixed;
+  background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss01";
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-h1, h2, h3 { letter-spacing: -0.02em; }
-::selection { background: rgba(185, 143, 46, 0.28); }
-
-/* Numbers in money tables line up */
-table, .tabular-nums { font-variant-numeric: tabular-nums; }
-
-/* Premium tables everywhere */
-thead th {
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: #5b6f89;
-  background: linear-gradient(180deg, #f8fafc, #eef2f7);
-  border-bottom: 1px solid #dde5ef;
-  white-space: nowrap;
-}
-tbody td { border-bottom: 1px solid #edf1f6; }
-tbody tr { transition: background-color 0.15s ease; }
-tbody tr:hover { background-color: rgba(185, 143, 46, 0.05); }
-
-/* Premium form controls everywhere */
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
-select, textarea {
-  border-radius: 0.75rem !important;
-  border: 1px solid #d7e0ec !important;
-  background-color: #fff;
-  box-shadow: inset 0 1px 2px rgba(11, 31, 58, 0.04);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-input:not([type="checkbox"]):not([type="radio"]):focus,
-select:focus, textarea:focus {
-  outline: none !important;
-  border-color: var(--gold) !important;
-  box-shadow: 0 0 0 4px rgba(185, 143, 46, 0.16) !important;
-}
-label { font-weight: 600; color: #33465e; }
-
-/* Buttons feel deliberate, not robotic */
-button, a { -webkit-tap-highlight-color: transparent; }
-button { cursor: pointer; transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease; }
-button:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
-button:disabled { cursor: not-allowed; opacity: 0.6; }
-:focus-visible { outline: 2px solid rgba(185, 143, 46, 0.65); outline-offset: 2px; }
-
-/* Popups / dialogs */
-[role="dialog"] {
-  border-radius: 1.25rem !important;
-  border: 1px solid rgba(221, 229, 239, 0.9);
-  box-shadow: 0 32px 80px -24px rgba(11, 31, 58, 0.45), 0 12px 28px -12px rgba(11, 31, 58, 0.25) !important;
+* {
+  box-sizing: border-box;
 }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #c3d0e0; border-radius: 9999px; border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background: #93a5bb; background-clip: content-box; }
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
