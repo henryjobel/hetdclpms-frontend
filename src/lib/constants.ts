@@ -291,12 +291,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
 
     return {
       workType: "SERVICE",
-      workTypeLabel: "Service & Consultancy / কনসালটেন্সি ও টেস্ট",
+      workTypeLabel: "Service & Consultancy / Testing",
       badgeColor: "bg-purple-100 text-purple-700 border-purple-200",
       defaultUnit,
       suggestedUnits: ["LS", "Borehole", "Point", "Nos", "Sqft", "Job"],
-      materialLabel: "Official / Lab / Vendor Fee (৳ - সরকারি ও ল্যাব ফি)",
-      laborLabel: "Consultancy & Service Charge (৳ - বিশেষজ্ঞ ফি)",
+      materialLabel: "Official / Lab / Vendor Fee (৳)",
+      laborLabel: "Consultancy & Service Charge (৳)",
       materialPlaceholder: "0 (Optional)",
       laborPlaceholder: "Enter consultancy or test fee",
       descPlaceholder: sub.includes("soil")
@@ -322,12 +322,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
   ) {
     return {
       workType: "EARTHWORK",
-      workTypeLabel: "Earthwork & Site Prep / মাটি ও সাইট কাজ",
+      workTypeLabel: "Earthwork & Site Preparation",
       badgeColor: "bg-amber-100 text-amber-800 border-amber-200",
       defaultUnit: "CFT",
       suggestedUnits: ["CFT", "m³", "Truck", "Trip", "Sqft", "Job"],
-      materialLabel: "Material Cost (৳ - মাটি, ভিটি বালি, ফিলিং মালামাল)",
-      laborLabel: "Labour & Excavator Cost (৳ - লেবার ও মেশিন ভাড়া)",
+      materialLabel: "Material Cost (৳ - earth, filling sand, filling materials)",
+      laborLabel: "Labour & Excavator Cost (৳)",
       materialPlaceholder: "Cost of sand/earth filling",
       laborPlaceholder: "Labour or excavator charge",
       descPlaceholder: sub.includes("sand")
@@ -360,12 +360,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
 
     return {
       workType: "RCC",
-      workTypeLabel: "RCC Structural / রড-সিমেন্ট-ঢালাই",
+      workTypeLabel: "RCC Structural Work",
       badgeColor: "bg-blue-100 text-blue-700 border-blue-200",
       defaultUnit,
       suggestedUnits: ["CFT", "m³", "Ton", "Kg", "Sqft", "Nos"],
-      materialLabel: "Material Cost (৳ - রড, সিমেন্ট, বালি, পাথর)",
-      laborLabel: "Labour Cost (৳ - শাটারিং, রড বাইন্ডিং ও ঢালাই মজুরি)",
+      materialLabel: "Material Cost (৳ - rod, cement, sand, stone)",
+      laborLabel: "Labour Cost (৳ - shuttering, rod binding, casting)",
       materialPlaceholder: "Rebar, cement, aggregates cost",
       laborPlaceholder: "Shuttering & casting labour",
       descPlaceholder: sub.includes("column")
@@ -388,12 +388,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
     const isPlaster = sub.includes("plaster");
     return {
       workType: "MASONRY",
-      workTypeLabel: "Masonry & Plaster / গাঁথুনি ও প্লাস্টার",
+      workTypeLabel: "Masonry & Plaster",
       badgeColor: "bg-orange-100 text-orange-800 border-orange-200",
       defaultUnit: isPlaster ? "Sqft" : "CFT",
       suggestedUnits: isPlaster ? ["Sqft", "Sqm", "CFT", "RFT"] : ["CFT", "Sqft", "Nos", "Pcs", "m²"],
-      materialLabel: "Material Cost (৳ - ইট, ব্লক, সিমেন্ট, সিলেট বালি)",
-      laborLabel: "Labour Cost (৳ - রাজমিস্ত্রি ও হেল্পার মজুরি)",
+      materialLabel: "Material Cost (৳ - brick, block, cement, Sylhet sand)",
+      laborLabel: "Labour Cost (৳ - mason and helper wages)",
       materialPlaceholder: "Bricks, cement, sand cost",
       laborPlaceholder: "Mason & helper labour charge",
       descPlaceholder: isPlaster
@@ -416,12 +416,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
   ) {
     return {
       workType: "FINISHING",
-      workTypeLabel: "Tiles & Finishing / টাইলস, রঙ ও ফিনিশিং",
+      workTypeLabel: "Tiles & Finishing",
       badgeColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
       defaultUnit: "Sqft",
       suggestedUnits: ["Sqft", "Sqm", "RFT", "Box", "Gallon", "Nos"],
-      materialLabel: "Material Cost (৳ - টাইলস, পুটি, প্রাইমার, রঙ, এডহেসিভ)",
-      laborLabel: "Labour Cost (৳ - টাইলস মিস্ত্রি ও পেইন্টার মজুরি)",
+      materialLabel: "Material Cost (৳ - tiles, putty, primer, paint, adhesive)",
+      laborLabel: "Labour Cost (৳ - tile mason and painter wages)",
       materialPlaceholder: "Tiles/paint purchase cost",
       laborPlaceholder: "Tile fixer or painter labour fee",
       descPlaceholder: sub.includes("tile")
@@ -447,12 +447,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
   ) {
     return {
       workType: "MEP",
-      workTypeLabel: "MEP & Utility / ইলেকট্রিক্যাল ও প্লাম্বিং",
+      workTypeLabel: "MEP & Utility / Electrical & Plumbing",
       badgeColor: "bg-cyan-100 text-cyan-800 border-cyan-200",
       defaultUnit: "Point",
       suggestedUnits: ["Point", "RFT", "Set", "Nos", "Lot", "Meter"],
-      materialLabel: "Material Cost (৳ - তার, পাইপ, সুইচ, বেসিন, ফিটিংস)",
-      laborLabel: "Labour Cost (৳ - ইলেকট্রিশিয়ান ও প্লাম্বার ফিটিং চার্জ)",
+      materialLabel: "Material Cost (৳ - wire, pipe, switches, basins, fittings)",
+      laborLabel: "Labour Cost (৳ - electrician and plumber fitting charges)",
       materialPlaceholder: "Cables, pipes, fittings cost",
       laborPlaceholder: "Technician & installation fee",
       descPlaceholder: sub.includes("wir")
@@ -473,12 +473,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
   ) {
     return {
       workType: "METAL_WOOD",
-      workTypeLabel: "Doors & Windows / দরজা, জানালা ও গ্রিল",
+      workTypeLabel: "Doors & Windows / Grills",
       badgeColor: "bg-indigo-100 text-indigo-800 border-indigo-200",
       defaultUnit: "Sqft",
       suggestedUnits: ["Sqft", "Nos", "Set", "Pcs", "RFT"],
-      materialLabel: "Material Cost (৳ - কাঠ, গ্লাস, অ্যালুমিনিয়াম, লক, হ্যান্ডেল)",
-      laborLabel: "Fabrication & Fitting (৳ - তৈরি ও ফিটিং মজুরি)",
+      materialLabel: "Material Cost (৳ - wood, glass, aluminium, locks, handles)",
+      laborLabel: "Fabrication & Fitting Cost (৳)",
       materialPlaceholder: "Frame, shutter, glass cost",
       laborPlaceholder: "Carpenter/fitting charge",
       descPlaceholder: sub.includes("window")
@@ -490,12 +490,12 @@ export function getSubcategoryProfile(phase?: string | null, subcategory?: strin
   // Default / General
   return {
     workType: "GENERAL",
-    workTypeLabel: "General Construction / সাধারণ নির্মাণ কাজ",
+    workTypeLabel: "General Construction",
     badgeColor: "bg-gray-100 text-gray-700 border-gray-200",
     defaultUnit: "Nos",
     suggestedUnits: ["Nos", "CFT", "Sqft", "Ton", "m³", "LS", "Point"],
-    materialLabel: "Material Cost (৳ - কাঁচামাল বাবদ খরচ)",
-    laborLabel: "Labour Cost (৳ - শ্রমিক ও মিস্ত্রি মজুরি)",
+    materialLabel: "Material Cost (৳)",
+    laborLabel: "Labour Cost (৳ - worker and mason wages)",
     materialPlaceholder: "0",
     laborPlaceholder: "0",
     descPlaceholder: "Item description & specifications",

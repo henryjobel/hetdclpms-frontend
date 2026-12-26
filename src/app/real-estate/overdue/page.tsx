@@ -18,11 +18,11 @@ export default function OverdueInstallmentsPage() {
       .finally(() => setLoading(false));
   }, []);
   return (
-    <MainLayout title="Overdue Installments" subtitle="Kar kisti baki, koto din overdue">
-      <Card><CardHeader><CardTitle>Overdue Kisti ({rows.length}) · Total {formatCurrency(total)}</CardTitle></CardHeader>
+    <MainLayout title="Overdue Installments" subtitle="Who has overdue installments and by how many days">
+      <Card><CardHeader><CardTitle>Overdue Installments ({rows.length}) · Total {formatCurrency(total)}</CardTitle></CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {loading ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
-          : rows.length === 0 ? <p className="p-6 text-sm text-green-600">Kono overdue kisti nai 🎉</p>
+          : rows.length === 0 ? <p className="p-6 text-sm text-green-600">No overdue installments 🎉</p>
           : <table className="w-full text-sm"><thead><tr className="text-left text-gray-500 border-b">
               <th className="p-3">Buyer</th><th className="p-3">Phone</th><th className="p-3">Project</th><th className="p-3">Flat</th>
               <th className="p-3">Due Date</th><th className="p-3">Remaining</th><th className="p-3">Days Overdue</th></tr></thead>

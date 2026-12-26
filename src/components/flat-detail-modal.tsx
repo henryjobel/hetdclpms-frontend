@@ -6,8 +6,8 @@ import { formatCurrency } from "@/lib/utils";
 import { Loader2, Phone, X, ExternalLink } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-// Flat/Land click popup: full details A-Z — kar kase sell/booked, downpayment,
-// koyta installment, koto pay, koto baki, puro schedule.
+// Flat/Land click popup: full details A-Z — buyer, down payment,
+// installment count, amount paid, amount due, full schedule.
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const arr = (v: any): any[] => (Array.isArray(v) ? v : []);
 const fmtDate = (d: any) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
@@ -38,11 +38,11 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
             const p = await realEstateApi.getSaleInstallmentPlan(sale.id);
             const plan = p.data?.data ?? p.data;
             sched = arr(plan?.schedule ?? plan?.installments ?? plan);
-          } catch { /* plan na thakle schedule khali thakbe */ }
+          } catch { /* no plan means an empty schedule */ }
         }
         if (alive) setSchedule(sched);
       } catch (e: any) {
-        if (alive) setError(e?.response?.data?.error || "Flat details load hoyni");
+        if (alive) setError(e?.response?.data?.error || "Could not load flat details");
       } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
@@ -114,7 +114,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
           {!loading && data && (
             <>
               <div>
-                <p className="font-bold text-gray-800 mb-2">{sale ? "Kar Kase Sell Hoyeche (Buyer)" : booking ? "Kar Kase Booked (Buyer)" : "Buyer"}</p>
+                <p className="font-bold text-gray-800 mb-2">{sale ? "Sold To (Buyer)" : booking ? "Booked By (Buyer)" : "Buyer"}</p>
                 {buyer ? (
                   <div className="border border-gray-100 rounded-xl px-4 py-3 space-y-1">
                     <p className="font-bold text-gray-900">{buyer.customerName || buyer.name || "—"}</p>
@@ -139,7 +139,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                       </div>
                     )}
                   </div>
-                ) : <p className="text-gray-500">Ekhono sell/booked hoyni — buyer nai.</p>}
+                ) : <p className="text-gray-500">Not sold or booked yet — no buyer.</p>}
               </div>
 
               <div>
@@ -148,12 +148,12 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                   {stat("List Price", formatCurrency(listPrice))}
                   {stat(sale ? "Sale Price (Total)" : "Sale Price", sale ? formatCurrency(total) : "—")}
                   {stat(sale ? "Downpayment" : "Booking Amount", buyer ? formatCurrency(down) : "—")}
-                  {stat("Koto Pay Hoyeche (Paid)", sale ? formatCurrency(paid) : "—", "text-green-700")}
-                  {stat("Koto Baki (Due)", sale ? formatCurrency(due) : "—", "text-red-600")}
-                  {stat("Mot Installment (Koyta)", rows.length ? `${rows.length} ta` : "—")}
-                  {stat("Paid Installment", rows.length ? `${paidCount} / ${rows.length} ta` : "—", "text-green-700")}
-                  {stat("Baki Installment", rows.length ? `${rows.length - paidCount} ta` : "—", "text-red-600")}
-                  {stat("Overdue Installment", overdueRows.length ? `${overdueRows.length} ta · ${formatCurrency(overdueRows.reduce((a, r) => a + r.remaining, 0))}` : "Nai", overdueRows.length ? "text-red-600" : "text-green-700")}
+                  {stat("Amount Paid", sale ? formatCurrency(paid) : "—", "text-green-700")}
+                  {stat("Amount Due", sale ? formatCurrency(due) : "—", "text-red-600")}
+                  {stat("Total Installments", rows.length ? `${rows.length}` : "—")}
+                  {stat("Paid Installment", rows.length ? `${paidCount} / ${rows.length}` : "—", "text-green-700")}
+                  {stat("Remaining Installments", rows.length ? `${rows.length - paidCount}` : "—", "text-red-600")}
+                  {stat("Overdue Installment", overdueRows.length ? `${overdueRows.length} · ${formatCurrency(overdueRows.reduce((a, r) => a + r.remaining, 0))}` : "None", overdueRows.length ? "text-red-600" : "text-green-700")}
                 </div>
                 {sale && total > 0 && (
                   <div className="mt-3">
@@ -164,20 +164,20 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                   </div>
                 )}
                 <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-gray-600">
-                  <p>Next Kisti: <b>{next ? `${fmtDate(next.dueDate)} (${formatCurrency(next.remaining)})` : ps.nextDueDate ? `${fmtDate(ps.nextDueDate)}${ps.nextDueAmount ? ` (${formatCurrency(num(ps.nextDueAmount))})` : ""}` : "—"}</b></p>
+                  <p>Next Installment: <b>{next ? `${fmtDate(next.dueDate)} (${formatCurrency(next.remaining)})` : ps.nextDueDate ? `${fmtDate(ps.nextDueDate)}${ps.nextDueAmount ? ` (${formatCurrency(num(ps.nextDueAmount))})` : ""}` : "—"}</b></p>
                   <p>Last Payment: <b>{fmtDate(ps.lastPaymentDate)}</b></p>
                   {data.description && <p className="text-gray-500">{data.description}</p>}
                 </div>
               </div>
 
               <div>
-                <p className="font-bold text-gray-800 mb-2">Installment Schedule {rows.length ? `(${rows.length} ta)` : ""}</p>
+                <p className="font-bold text-gray-800 mb-2">Installment Schedule {rows.length ? `(${rows.length})` : ""}</p>
                 {rows.length ? (
                   <div className="border border-gray-100 rounded-xl overflow-x-auto max-h-72 overflow-y-auto">
                     <table className="w-full text-sm min-w-[560px]">
                       <thead className="sticky top-0 bg-gray-50"><tr className="text-left text-gray-500 border-b">
                         <th className="p-2.5">#</th>{rows.some((r: any) => r.label) && <th className="p-2.5">Milestone</th>}<th className="p-2.5">Due Date</th><th className="p-2.5">Amount</th>
-                        <th className="p-2.5">Paid</th><th className="p-2.5">Baki</th><th className="p-2.5">Status</th><th className="p-2.5">Paid Date</th>
+                        <th className="p-2.5">Paid</th><th className="p-2.5">Remaining</th><th className="p-2.5">Status</th><th className="p-2.5">Paid Date</th>
                       </tr></thead>
                       <tbody>{rows.map((r: any, i: number) => (
                         <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
@@ -192,7 +192,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                       ))}</tbody>
                     </table>
                   </div>
-                ) : <p className="text-gray-500">{sale ? "Installment schedule nai. Sale-er somoy installment count dile auto schedule toiri hobe." : "Sell hole installment schedule ekhane dekhabe."}</p>}
+                ) : <p className="text-gray-500">{sale ? "No installment schedule. Enter an installment count at sale time and the schedule will be created automatically." : "The installment schedule will appear here once the flat is sold."}</p>}
               </div>
 
               {materials.length > 0 && (
@@ -215,7 +215,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
   );
 }
 
-// Real flat/land grid for a project page — click korle uporer popup khulbe.
+// Real flat/land grid for a project page — clicking opens the popup above.
 export function ProjectFlatGrid({ projectId }: { projectId: string }) {
   const [units, setUnits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -233,12 +233,12 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
   if (loading) return <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>;
   if (!units.length) return (
     <div className="text-center py-12 text-gray-400 text-sm">
-      Ei project-e ekhono kono flat/land unit nai. Flats tab theke Add Flat korun, ba Real Estate module-e unit add korun.
+      This project has no flat/land units yet. Add a flat from the Flats tab, or add a unit in the Real Estate module.
     </div>
   );
   return (
     <>
-      <p className="text-xs text-gray-400 mb-3">Flat/land-e click korlei full details popup ashbe — buyer, downpayment, installment, paid/baki, schedule.</p>
+      <p className="text-xs text-gray-400 mb-3">Click a flat/land unit to see full details — buyer, down payment, installments, paid/due amounts, and schedule.</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {units.map((u) => {
           const s = u.sale || arr(u.sales).find((x: any) => String(x.status || "").toUpperCase() !== "CANCELLED")
@@ -247,14 +247,14 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
           const listP = num(u.listPrice ?? u.price);
           const saleP = u.salePrice != null ? num(u.salePrice) : (u.sale?.saleAmount != null ? num(u.sale.saleAmount) : null);
           return (
-            <button key={u.id} onClick={() => setSelected(u.id)} title="Full details dekhun"
+            <button key={u.id} onClick={() => setSelected(u.id)} title="View full details"
               className="rounded-xl border border-gray-200 p-3 text-left hover:border-amber-400 hover:shadow-sm transition bg-white">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-bold text-gray-900">{u.type || "FLAT"} {u.unitNo}</p>
                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusCls(st)}`}>{st.replace("_", " ")}</span>
               </div>
               <p className="text-xs text-gray-500 mt-1">{u.floor ? `Floor ${u.floor} · ` : ""}{u.size ? `${u.size} ${u.sizeUnit || ""} · ` : ""}List {formatCurrency(listP)}{saleP != null && saleP !== listP ? <span className="block text-gray-700 font-semibold">Sale {formatCurrency(saleP)}</span> : null}</p>
-              <p className="text-xs mt-1">{s ? <span className="text-gray-700">{s.customerName}{s.dueAmount != null ? <span className="text-red-600 font-semibold"> · Due {formatCurrency(num(s.dueAmount))}</span> : null}</span> : <span className="text-gray-400">Buyer nai</span>}</p>
+              <p className="text-xs mt-1">{s ? <span className="text-gray-700">{s.customerName}{s.dueAmount != null ? <span className="text-red-600 font-semibold"> · Due {formatCurrency(num(s.dueAmount))}</span> : null}</span> : <span className="text-gray-400">No buyer</span>}</p>
             </button>
           );
         })}

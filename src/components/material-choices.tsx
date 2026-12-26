@@ -81,11 +81,11 @@ export default function MaterialChoices({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const unitId = form.unitId || fixedUnitId;
-    if (!unitId) { showToast("Flat select korun", "error"); return; }
-    if (!projectId) { showToast("Project pawa jayni — page refresh kore abar try korun", "error"); return; }
-    if (!String(form.itemName).trim()) { showToast("Item likhun", "error"); return; }
+    if (!unitId) { showToast("Please select a flat", "error"); return; }
+    if (!projectId) { showToast("Project not found — please refresh the page and try again", "error"); return; }
+    if (!String(form.itemName).trim()) { showToast("Please enter an item", "error"); return; }
     const extraCost = form.extraCost === "" ? 0 : Number(form.extraCost);
-    if (!Number.isFinite(extraCost) || extraCost < 0) { showToast("Extra cost thik moto likhun (0 ba beshi)", "error"); return; }
+    if (!Number.isFinite(extraCost) || extraCost < 0) { showToast("Please enter a valid extra cost (0 or more)", "error"); return; }
     setBusy(true);
     // Only real backend columns — unknown keys make Prisma reject PUT updates.
     const payload: any = {
@@ -99,7 +99,7 @@ export default function MaterialChoices({
       showToast(editId ? "Material choice updated" : "Material choice added", "success");
       setShowForm(false); setEditId(null);
       await onChanged();
-    } catch (err: any) { showToast(errMsg(err, "Save hoyni"), "error"); }
+    } catch (err: any) { showToast(errMsg(err, "Could not save"), "error"); }
     finally { setBusy(false); }
   }
 
@@ -110,15 +110,15 @@ export default function MaterialChoices({
       await realEstateApi.updateMaterialChoice(m.id, { status });
       showToast("Status updated", "success");
       await onChanged();
-    } catch (err: any) { showToast(errMsg(err, "Status update hoyni"), "error"); }
+    } catch (err: any) { showToast(errMsg(err, "Could not update the status"), "error"); }
     finally { setBusy(false); }
   }
 
   async function remove(m: any) {
-    if (!(await confirmAction(`"${matItem(m) || "Material choice"}" delete korben?`))) return;
+    if (!(await confirmAction(`Delete "${matItem(m) || "Material choice"}"?`))) return;
     setBusy(true);
     try { await realEstateApi.deleteMaterialChoice(m.id); showToast("Material choice deleted", "success"); await onChanged(); }
-    catch (err: any) { showToast(errMsg(err, "Delete hoyni"), "error"); }
+    catch (err: any) { showToast(errMsg(err, "Could not delete"), "error"); }
     finally { setBusy(false); }
   }
 
@@ -172,7 +172,7 @@ export default function MaterialChoices({
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inp}>
                   {MATERIAL_STATUSES.map((s) => <option key={s} value={s}>{cap(s)}</option>)}
                 </select></div>
-              <div className="sm:col-span-2"><label className={lbl}>Note (brand / color / spec ekhane likhun)</label>
+              <div className="sm:col-span-2"><label className={lbl}>Note (brand / color / specification)</label>
                 <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={inp} placeholder="e.g. RAK Ceramics, white, 24x24" /></div>
             </div>
             <div className="flex gap-2 mt-4">
@@ -218,7 +218,7 @@ export default function MaterialChoices({
             })}</tbody>
           </table>
         ) : (
-          <p className="p-6 text-sm text-gray-500">Kono material choice nai. Customer flat-er tiles / paint / fittings choose korle ekhane add korun.</p>
+          <p className="p-6 text-sm text-gray-500">No material choices yet. Add the customer's tile, paint, or fitting choices here.</p>
         )}
       </CardContent>
     </Card>

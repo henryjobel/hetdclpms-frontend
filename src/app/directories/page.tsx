@@ -29,7 +29,7 @@ export default function DirectoriesPage() {
   const loadOverview = useCallback(async (pid: string) => {
     if (!pid) return;
     try { const r = await directoriesApi.getProjectOverview(pid); setOv(r.data.data); }
-    catch { setError("Project overview load hoyni — backend deploy hoyeche kina check korun."); }
+    catch { setError("Could not load the project overview. Please check that the backend is deployed."); }
   }, []);
 
   useEffect(() => { (async () => {
@@ -53,7 +53,7 @@ export default function DirectoriesPage() {
       setForm((f: any) => ({ partyType: f.partyType, name: "", company: "", role: "", phone: "", email: "", contractValue: "", paidAmount: "" }));
       await loadOverview(projectId);
       const d = await directoriesApi.getAll(); setDir(d.data.data);
-    } catch (err: any) { setError(err?.response?.data?.error || "Save hoyni"); }
+    } catch (err: any) { setError(err?.response?.data?.error || "Could not save"); }
   }
   function removeParty(p: any) { setRemoveError(""); setRemoveTarget(p); }
   async function confirmRemove() {
@@ -67,7 +67,7 @@ export default function DirectoriesPage() {
       await loadOverview(projectId);
       const d = await directoriesApi.getAll(); setDir(d.data.data);
     } catch (err: any) {
-      const msg = err?.response?.data?.error || "Remove hoyni";
+      const msg = err?.response?.data?.error || "Could not remove";
       setRemoveError(msg); setError(msg);
     } finally { setRemoving(false); }
   }
@@ -77,14 +77,14 @@ export default function DirectoriesPage() {
       <thead><tr className="border-b text-left"><th className="py-2">Name</th><th>Company / Specialty</th><th>Phone</th><th>Email</th><th>Projects</th></tr></thead>
       <tbody>{rows.map((r) => <tr key={r.id} className="border-b"><td className="py-2 font-medium">{r.name}</td><td>{extra(r)}</td><td>{r.phone || "-"}</td><td>{r.email || "-"}</td>
         <td>{[...new Set([...(r.projects || []), ...(r.assignments || r.designRecords || []).map((a: any) => a.project?.name)].filter(Boolean))].join(", ") || "-"}</td></tr>)}
-        {!rows.length && <tr><td colSpan={5} className="py-4 text-muted-foreground">Kono record nai.</td></tr>}</tbody></table></div>
+        {!rows.length && <tr><td colSpan={5} className="py-4 text-muted-foreground">No records found.</td></tr>}</tbody></table></div>
   );
 
   return (
     <MainLayout title="Directories & Project Team">
       <div className="space-y-4 p-4">
         <h1 className="text-2xl font-bold">Directories &amp; Project Team</h1>
-        <p className="text-sm text-muted-foreground">Contractor Directory, Consultant Directory, project-e ke kaj kortese (contractor / consultant / engineer / accountant / supplier), flat buyer + down payment + installment, ar day-to-day account — sob ek jaygay.</p>
+        <p className="text-sm text-muted-foreground">Contractor Directory, Consultant Directory, who is working on the project (contractor / consultant / engineer / accountant / supplier), flat buyers with down payments and installments, and the day-to-day account — all in one place.</p>
         {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         <div className="flex flex-wrap gap-2">
           {[["overview", "Project Overview"], ["contractors", "Contractor Directory"], ["consultants", "Consultant Directory"], ["suppliers", "Supplier Directory"]].map(([k, label]) => (
@@ -109,7 +109,7 @@ export default function DirectoriesPage() {
               </div>
               <p className="text-sm">Flats: {ov.totals.flatsSold}/{ov.totals.flatsTotal} sold</p>
 
-              <Card><CardHeader><CardTitle>Project Team — ke kaj kortese</CardTitle></CardHeader><CardContent>
+              <Card><CardHeader><CardTitle>Project Team — Who Is Working</CardTitle></CardHeader><CardContent>
                 <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Type</th><th>Name</th><th>Role/Company</th><th>Phone</th><th>Contract</th><th>Paid</th><th>Due</th><th /></tr></thead>
                 <tbody>
                   {ov.parties.map((p: any) => <tr key={p.id} className="border-b"><td className="py-2"><Badge>{p.partyType}</Badge></td><td className="font-medium">{p.name}</td><td>{p.role || p.company || "-"}</td><td>{p.phone || "-"}</td><td>{formatCurrency(p.contractValue)}</td><td>{formatCurrency(p.paidAmount)}</td><td>{formatCurrency(p.contractValue - p.paidAmount)}</td>
@@ -131,21 +131,21 @@ export default function DirectoriesPage() {
               </CardContent></Card>
 
               <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
-              <Card><CardHeader><CardTitle>Flats &amp; Buyers — dam, sell, down payment, installment <span className="text-xs font-normal text-gray-400">— flat row-te click korlei popup</span></CardTitle></CardHeader><CardContent>
+              <Card><CardHeader><CardTitle>Flats &amp; Buyers — price, sale, down payment, installments <span className="text-xs font-normal text-gray-400">— click a flat row for full details</span></CardTitle></CardHeader><CardContent>
                 <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Flat</th><th>List Price</th><th>Status</th><th>Buyer</th><th>Phone</th><th>Sell Price</th><th>Down Payment</th><th>Paid</th><th>Due</th><th>Installment</th></tr></thead>
                 <tbody>{ov.flats.map((f: any) => <tr key={f.unitId} onClick={() => setSelectedFlat(f.unitId)} title="Click: full details popup" className="border-b cursor-pointer hover:bg-amber-50/60"><td className="py-2 font-bold text-amber-700">{f.unitNo} ({f.type})</td><td>{formatCurrency(f.listPrice)}</td><td><Badge>{f.effectiveStatus || f.status}</Badge></td>
                   <td>{f.buyer?.name || "-"}</td><td>{f.buyer?.phone || "-"}</td><td>{f.buyer?.sellPrice != null ? formatCurrency(f.buyer.sellPrice) : f.salePrice != null ? formatCurrency(f.salePrice) : "-"}</td>
                   <td>{f.buyer?.downPayment != null ? formatCurrency(f.buyer.downPayment) : "-"}</td><td>{f.buyer?.paidAmount != null ? formatCurrency(f.buyer.paidAmount) : "-"}</td>
                   <td>{f.buyer?.dueAmount != null ? formatCurrency(f.buyer.dueAmount) : "-"}</td>
-                  <td>{f.buyer?.installmentCount ? `${f.buyer.installmentCount} × ${formatCurrency(f.buyer.installmentAmount || 0)}` : f.installment ? `${f.installment.schedule.length} kisti` : "-"}</td></tr>)}
-                  {!ov.flats.length && <tr><td colSpan={10} className="py-4 text-muted-foreground">Ei project-e flat/unit nai — Real Estate → Units theke add korun.</td></tr>}</tbody></table></div>
+                  <td>{f.buyer?.installmentCount ? `${f.buyer.installmentCount} × ${formatCurrency(f.buyer.installmentAmount || 0)}` : f.installment ? `${f.installment.schedule.length} installments` : "-"}</td></tr>)}
+                  {!ov.flats.length && <tr><td colSpan={10} className="py-4 text-muted-foreground">No flats/units in this project yet — add one from Real Estate → Units.</td></tr>}</tbody></table></div>
               </CardContent></Card>
 
               <Card><CardHeader><CardTitle>Day-to-Day Account</CardTitle></CardHeader><CardContent>
                 <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Date</th><th>In/Out</th><th>Source</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
                 <tbody>{ov.dayBook.slice(0, 100).map((d: any, i: number) => <tr key={i} className="border-b"><td className="py-2">{new Date(d.date).toLocaleDateString()}</td>
                   <td><Badge variant={d.kind === "IN" ? "default" : "gray"}>{d.kind}</Badge></td><td>{d.source}</td><td>{d.description}</td><td>{formatCurrency(d.amount)}</td><td>{d.status}</td></tr>)}
-                  {!ov.dayBook.length && <tr><td colSpan={6} className="py-4 text-muted-foreground">Kono transaction nai.</td></tr>}</tbody></table></div>
+                  {!ov.dayBook.length && <tr><td colSpan={6} className="py-4 text-muted-foreground">No transactions found.</td></tr>}</tbody></table></div>
               </CardContent></Card>
             </>}
           </>)}
@@ -154,7 +154,7 @@ export default function DirectoriesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm remove team member">
           <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-5 text-gray-900 shadow-2xl">
             <h2 className="text-base font-semibold">Remove team member?</h2>
-            <p className="mt-2 text-sm text-muted-foreground"><span className="font-medium text-foreground">{removeTarget.name}</span> ke project team theke remove korben?</p>
+            <p className="mt-2 text-sm text-muted-foreground">Remove <span className="font-medium text-foreground">{removeTarget.name}</span> from the project team?</p>
             {removeError && <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{removeError}</div>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" disabled={removing} onClick={() => { setRemoveTarget(null); setRemoveError(""); }} className="rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">Cancel</button>

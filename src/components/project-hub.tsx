@@ -113,8 +113,8 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
           buyer: arr(u.sales)[0] || arr(u.bookings)[0] || null,
         }));
         setHub({ units });
-        setHubError("Project hub data ekhono load hoyni (backend deploy hole customers / kisti / materials auto ashbe). Flats list dekhano hocche.");
-      } catch { setHub({}); setHubError(errMsg(e, "Project hub load hoyni")); }
+        setHubError("Project hub data has not loaded yet (customers, installments, and materials will appear once the backend is deployed). Showing the flats list.");
+      } catch { setHub({}); setHubError(errMsg(e, "Could not load the project hub")); }
     } finally { setLoading(false); }
   }, [projectId]);
   useEffect(() => { load(); }, [load]);
@@ -149,7 +149,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
   }, [hub, units, customers, installments, materials]);
 
   async function seedDemo() {
-    if (!(await confirmAction("Demo data load korben? 8-ta demo flat (customer, kisti, material choice shoho) toiri hobe.", "Load Demo", { confirmLabel: "Load Demo" }))) return;
+    if (!(await confirmAction("Load demo data? This will create 8 demo flats with customers, installments, and material choices.", "Load Demo", { confirmLabel: "Load Demo" }))) return;
     setBusy(true);
     try {
       const r = await realEstateApi.seedDemo(projectId);
@@ -157,18 +157,18 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
       const pid = r.data?.data?.projectId || r.data?.data?.project?.id || r.data?.projectId;
       if (pid && pid !== projectId) { router.push(`/projects/${pid}`); return; }
       await load();
-    } catch (e: any) { showToast(errMsg(e, "Demo load hoyni — backend seed-demo endpoint deploy hoyeche kina check korun"), "error"); }
+    } catch (e: any) { showToast(errMsg(e, "Could not load the demo. Please check that the backend seed-demo endpoint is deployed"), "error"); }
     finally { setBusy(false); }
   }
 
   async function submitFlat(e: React.FormEvent) {
     e.preventDefault();
     const price = parseFloat(flatForm.price);
-    if (!flatForm.unitNo.trim()) { showToast("Flat / Unit No likhun", "error"); return; }
+    if (!flatForm.unitNo.trim()) { showToast("Please enter the flat / unit number", "error"); return; }
     if (units.some((u) => String(u.unitNo || "").toLowerCase() === flatForm.unitNo.trim().toLowerCase())) {
-      showToast(`Flat ${flatForm.unitNo.trim()} ei project-e already ache`, "error"); return;
+      showToast(`Flat ${flatForm.unitNo.trim()} already exists in this project`, "error"); return;
     }
-    if (!Number.isFinite(price) || price < 0) { showToast("Price thik moto likhun (0 ba beshi)", "error"); return; }
+    if (!Number.isFinite(price) || price < 0) { showToast("Please enter a valid price (0 or more)", "error"); return; }
     setBusy(true);
     try {
       await realEstateApi.createUnit({
@@ -180,17 +180,17 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
       showToast("Flat added", "success");
       setFlatForm(emptyFlat); setShowFlatForm(false);
       await load();
-    } catch (err: any) { showToast(errMsg(err, "Flat add hoyni"), "error"); }
+    } catch (err: any) { showToast(errMsg(err, "Could not add the flat"), "error"); }
     finally { setBusy(false); }
   }
 
   async function collectKisti(row: any) {
     const saleId = row.saleId || saleOf(units.find((u) => u.id === row.unitId) || {})?.id;
-    if (!saleId || !(row.remaining > 0)) { showToast("Ei kisti-r sale pawa jayni — flat detail theke collect korun", "error"); return; }
-    if (!(await confirmAction(`${formatCurrency(row.remaining)} collect korben?`, "Collect Kisti", { confirmLabel: "Collect" }))) return;
+    if (!saleId || !(row.remaining > 0)) { showToast("Sale not found for this installment — please collect from the flat details", "error"); return; }
+    if (!(await confirmAction(`Collect ${formatCurrency(row.remaining)}?`, "Collect Installment", { confirmLabel: "Collect" }))) return;
     setBusy(true);
     try { await realEstateApi.collectSale(saleId, { amount: row.remaining }); showToast("Collection recorded", "success"); await load(); }
-    catch (err: any) { showToast(errMsg(err, "Collect hoyni"), "error"); }
+    catch (err: any) { showToast(errMsg(err, "Could not collect the payment"), "error"); }
     finally { setBusy(false); }
   }
 
@@ -226,7 +226,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
       { label: "Booked / Sold", value: `${totals.booked} / ${totals.sold}`, sub: `${totals.handedOver} handed over`, icon: CheckCircle2, tone: "text-blue-600 bg-blue-50" },
       { label: "Customers", value: totals.customers, sub: `${totals.materials} material choices (${totals.materialsPending} pending)`, icon: Users, tone: "text-purple-600 bg-purple-50" },
       { label: "Sales Value", value: formatCurrency(totals.salesValue), sub: `Paid ${formatCurrency(totals.paid)}`, icon: Wallet, tone: "text-green-600 bg-green-50" },
-      { label: "Total Due", value: formatCurrency(totals.due), sub: totals.overdueCount ? `${totals.overdueCount} kisti overdue · ${formatCurrency(totals.overdueAmount)}` : "Kono overdue kisti nai", icon: HandCoins, tone: "text-red-600 bg-red-50" },
+      { label: "Total Due", value: formatCurrency(totals.due), sub: totals.overdueCount ? `${totals.overdueCount} installments overdue · ${formatCurrency(totals.overdueAmount)}` : "No overdue installments", icon: HandCoins, tone: "text-red-600 bg-red-50" },
     ];
     const overdue = installments.filter((r) => r.overdue).slice(0, 8);
     const upcoming = installments.filter((r) => !r.overdue && r.remaining > 0).slice(0, 8);
@@ -246,13 +246,13 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
         </div>
         {units.length === 0 && (
           <Card><CardContent className="py-8 text-center">
-            <p className="text-sm text-gray-500 mb-3">Ei project-e ekhono kono flat nai. Demo diye shuru korun, ba Flats tab theke flat add korun.</p>
+            <p className="text-sm text-gray-500 mb-3">This project has no flats yet. Start with the demo, or add a flat from the Flats tab.</p>
             <div className="flex justify-center">{demoBtn}</div>
           </CardContent></Card>
         )}
         {(overdue.length > 0 || upcoming.length > 0) && (
           <div className="grid lg:grid-cols-2 gap-4">
-            {[{ title: "Overdue Kisti", rows: overdue, red: true }, { title: "Upcoming Kisti", rows: upcoming, red: false }].map((g) => (
+            {[{ title: "Overdue Installments", rows: overdue, red: true }, { title: "Upcoming Installments", rows: upcoming, red: false }].map((g) => (
               <Card key={g.title}><CardHeader><CardTitle>{g.title}</CardTitle></CardHeader>
                 <CardContent className="p-0">
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
@@ -264,7 +264,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                       </div>
                       <span className={`font-bold ${g.red ? "text-red-600" : "text-gray-800"}`}>{formatCurrency(r.remaining)}</span>
                     </div>
-                  )) : <p className="p-5 text-sm text-gray-500">Kichu nai.</p>}
+                  )) : <p className="p-5 text-sm text-gray-500">Nothing here yet.</p>}
                 </CardContent></Card>
             ))}
           </div>
@@ -290,7 +290,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Flats ({rows.length}) <span className="text-xs font-normal text-gray-400">— flat-e click korlei full details popup</span></CardTitle>
+              <CardTitle>Flats ({rows.length}) <span className="text-xs font-normal text-gray-400">— click a flat for full details</span></CardTitle>
               <button onClick={() => setShowFlatForm(!showFlatForm)} className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow">
                 <Plus className="w-3.5 h-3.5" /> Add Flat
               </button>
@@ -347,7 +347,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   <th className="p-3">Flat</th><th className="p-3">Floor / Size</th><th className="p-3">Status</th>
                   <th className="p-3">Buyer</th><th className="p-3">Price</th><th className="p-3">Paid</th><th className="p-3">Due</th></tr></thead>
                 <tbody>{rows.map((u: any) => (
-                  <tr key={u.id} onClick={() => setSelectedFlat(u.id)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="Click: full details popup (buyer, downpayment, kisti, paid/baki)">
+                  <tr key={u.id} onClick={() => setSelectedFlat(u.id)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="Click for full details (buyer, down payment, installments, paid/due)">
                     <td className="p-3 font-bold text-amber-700">{u.unitNo}<span className="block text-xs font-normal text-gray-400">{u.type || "FLAT"}{u.facing ? ` · ${u.facing}` : ""}</span></td>
                     <td className="p-3">{u.floor ? `Floor ${u.floor}` : "—"}{u.size ? <span className="block text-xs text-gray-400">{u.size} {u.sizeUnit || ""}</span> : null}</td>
                     <td className="p-3"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusBadge(String(u.effectiveStatus || u.status || "").toUpperCase())}`}>{String(u.effectiveStatus || u.status || "—").replace("_", " ")}</span></td>
@@ -361,7 +361,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
               </table>
             ) : (
               <div className="p-8 text-center">
-                <p className="text-sm text-gray-500 mb-3">Kono flat pawa jayni. Uporer Add Flat diye add korun, ba demo load korun.</p>
+                <p className="text-sm text-gray-500 mb-3">No flats found. Add one with Add Flat above, or load the demo.</p>
                 <div className="flex justify-center">{demoBtn}</div>
               </div>
             )}
@@ -411,11 +411,11 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
               <table className="w-full text-sm min-w-[820px]">
                 <thead><tr className="text-left text-gray-500 border-b bg-gray-50">
                   <th className="p-3">Customer</th><th className="p-3">Flats</th><th className="p-3">Paid</th>
-                  <th className="p-3">Due</th><th className="p-3">Next Kisti</th><th className="p-3">Overdue</th><th className="p-3">Materials</th></tr></thead>
+                  <th className="p-3">Due</th><th className="p-3">Next Installment</th><th className="p-3">Overdue</th><th className="p-3">Materials</th></tr></thead>
                 <tbody>{rows.map((c: any, i: number) => {
                   const nk = nextKisti(c), od = overdueOf(c);
                   return (
-                    <tr key={c.id || `${c.name}-${c.phone}-${i}`} onClick={() => setSelectedCustomer(c)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="Customer detail dekhun">
+                    <tr key={c.id || `${c.name}-${c.phone}-${i}`} onClick={() => setSelectedCustomer(c)} className="border-b hover:bg-amber-50/60 cursor-pointer" title="View customer details">
                       <td className="p-3 font-bold text-amber-700">{c.name || "—"}
                         {c.phone && <span className="block text-xs font-normal text-gray-400">{c.phone}</span>}</td>
                       <td className="p-3">{custUnits(c).map((u: any) => u.unitNo).filter(Boolean).join(", ") || (typeof c.units === "number" ? c.units : "—")}</td>
@@ -428,7 +428,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   );
                 })}</tbody>
               </table>
-            ) : <p className="p-6 text-sm text-gray-500">Kono customer nai. Flat booking/sale hole customer ekhane auto ashbe.</p>}
+            ) : <p className="p-6 text-sm text-gray-500">No customers yet. Customers will appear here automatically after a flat booking or sale.</p>}
           </CardContent>
         </Card>
 
@@ -453,7 +453,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                     </div>
                   ))}
                 </div>
-                {nextKisti(sel) && <p>Next Kisti: <b>{fmtDate(nextKisti(sel)!.date)}</b>{nextKisti(sel)!.amount ? ` · ${formatCurrency(nextKisti(sel)!.amount)}` : ""}</p>}
+                {nextKisti(sel) && <p>Next Installment: <b>{fmtDate(nextKisti(sel)!.date)}</b>{nextKisti(sel)!.amount ? ` · ${formatCurrency(nextKisti(sel)!.amount)}` : ""}</p>}
                 <div>
                   <p className="font-bold text-gray-800 mb-2">Flats & Sales</p>
                   {custUnits(sel).length ? custUnits(sel).map((u: any, i: number) => (
@@ -465,7 +465,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                       </div>
                       {u.id && <button onClick={() => setSelectedFlat(u.id)} className="text-xs font-bold text-amber-600 hover:underline">Popup Detail →</button>}
                     </div>
-                  )) : <p className="text-gray-500">Flat info nai.</p>}
+                  )) : <p className="text-gray-500">No flat information.</p>}
                   {arr(sel.sales).filter((s: any) => s && typeof s === "object").map((s: any, i: number) => (
                     <p key={s.id || i} className="text-xs text-gray-500">
                       Sale{s.saleDate ? ` ${fmtDate(s.saleDate)}` : ""}: {formatCurrency(num(s.saleAmount ?? s.total))}
@@ -475,7 +475,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   ))}
                 </div>
                 <div>
-                  <p className="font-bold text-gray-800 mb-2">Kisti Schedule</p>
+                  <p className="font-bold text-gray-800 mb-2">Installment Schedule</p>
                   {(() => {
                     const mine = installments.filter((r) =>
                       (sel.phone && r.customerPhone === sel.phone) ||
@@ -490,7 +490,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                           </div>
                         ))}
                       </div>
-                    ) : <p className="text-gray-500">Kisti schedule nai.</p>;
+                    ) : <p className="text-gray-500">No installment schedule.</p>;
                   })()}
                 </div>
                 <div>
@@ -507,7 +507,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                           {matNote(m) ? <span className="block text-xs text-gray-400">{matNote(m)}</span> : null}</span>
                         <span className="text-xs font-semibold text-gray-500 capitalize">{matStatus(m)}{matCost(m) ? ` · ${formatCurrency(matCost(m))}` : ""}</span>
                       </div>
-                    )) : <p className="text-gray-500">Material choice nai. Materials tab theke add korun.</p>;
+                    )) : <p className="text-gray-500">No material choices. Add them from the Materials tab.</p>;
                   })()}
                 </div>
               </div>
@@ -528,9 +528,9 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
         {header}{banner}
         <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
         <div className="grid sm:grid-cols-3 gap-4">
-          {[{ l: "Total Kisti Due", v: formatCurrency(installments.reduce((a, r) => a + r.remaining, 0)), t: "text-red-600" },
+          {[{ l: "Total Installment Due", v: formatCurrency(installments.reduce((a, r) => a + r.remaining, 0)), t: "text-red-600" },
             { l: "Overdue", v: `${totals.overdueCount} · ${formatCurrency(totals.overdueAmount)}`, t: "text-red-600" },
-            { l: "Collected (kisti)", v: formatCurrency(installments.reduce((a, r) => a + r.paidAmount, 0)), t: "text-green-700" }].map((x) => (
+            { l: "Collected (installments)", v: formatCurrency(installments.reduce((a, r) => a + r.paidAmount, 0)), t: "text-green-700" }].map((x) => (
             <Card key={x.l}><CardContent className="py-4">
               <p className={`text-xl font-bold ${x.t}`}>{x.v}</p><p className="text-xs font-semibold text-gray-600">{x.l}</p>
             </CardContent></Card>
@@ -539,7 +539,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Installments / Kisti ({rows.length})</CardTitle>
+              <CardTitle>Installments ({rows.length})</CardTitle>
               <div className="flex gap-1.5">
                 {[["all", "All"], ["overdue", "Overdue"], ["upcoming", "Upcoming"], ["paid", "Paid"]].map(([k, label]) => (
                   <button key={k} onClick={() => setKistiFilter(k)}
@@ -573,7 +573,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
                   </tr>
                 ))}</tbody>
               </table>
-            ) : <p className="p-6 text-sm text-gray-500">Kono kisti nai. Sale-er somoy installment count dile auto schedule toiri hobe.</p>}
+            ) : <p className="p-6 text-sm text-gray-500">No installments yet. Enter an installment count at sale time and the schedule will be created automatically.</p>}
           </CardContent>
         </Card>
       </div>
