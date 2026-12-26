@@ -11,7 +11,7 @@ import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
 import {
   AlertTriangle, Building2, CheckCircle2, HandCoins, Loader2, Phone, Plus,
-  RefreshCw, Sparkles, Users, Wallet, X,
+  RefreshCw, Sparkles, Users, Wallet, X, TrendingUp, CalendarClock,
 } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -222,26 +222,62 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
   // ── Overview ──────────────────────────────────────────────────────────
   if (section === "Overview") {
     const cards = [
-      { label: "Total Flats", value: totals.flats, sub: `${totals.available} available`, icon: Building2, tone: "text-amber-600 bg-amber-50" },
-      { label: "Booked / Sold", value: `${totals.booked} / ${totals.sold}`, sub: `${totals.handedOver} handed over`, icon: CheckCircle2, tone: "text-blue-600 bg-blue-50" },
-      { label: "Customers", value: totals.customers, sub: `${totals.materials} material choices (${totals.materialsPending} pending)`, icon: Users, tone: "text-purple-600 bg-purple-50" },
-      { label: "Sales Value", value: formatCurrency(totals.salesValue), sub: `Paid ${formatCurrency(totals.paid)}`, icon: Wallet, tone: "text-green-600 bg-green-50" },
-      { label: "Total Due", value: formatCurrency(totals.due), sub: totals.overdueCount ? `${totals.overdueCount} installments overdue · ${formatCurrency(totals.overdueAmount)}` : "No overdue installments", icon: HandCoins, tone: "text-red-600 bg-red-50" },
+      { label: "Total Flats", value: totals.flats, sub: `${totals.available} available`, icon: Building2, grad: "from-amber-400 to-orange-500", bar: "bg-amber-400", pct: totals.flats ? (totals.available/totals.flats)*100 : 0 },
+      { label: "Booked / Sold", value: `${totals.booked} / ${totals.sold}`, sub: `${totals.handedOver} handed over`, icon: CheckCircle2, grad: "from-blue-500 to-indigo-600", bar: "bg-blue-500", pct: totals.flats ? ((totals.booked+totals.sold)/totals.flats)*100 : 0 },
+      { label: "Customers", value: totals.customers, sub: `${totals.materials} material choices (${totals.materialsPending} pending)`, icon: Users, grad: "from-violet-500 to-purple-600", bar: "bg-violet-500", pct: totals.materials ? ((totals.materials-totals.materialsPending)/totals.materials)*100 : 100 },
+      { label: "Sales Value", value: formatCurrency(totals.salesValue), sub: `Paid ${formatCurrency(totals.paid)}`, icon: Wallet, grad: "from-emerald-400 to-teal-600", bar: "bg-emerald-500", pct: totals.salesValue ? (totals.paid/totals.salesValue)*100 : 0 },
+      { label: "Total Due", value: formatCurrency(totals.due), sub: totals.overdueCount ? `${totals.overdueCount} installments overdue · ${formatCurrency(totals.overdueAmount)}` : "No overdue installments", icon: HandCoins, grad: "from-rose-500 to-red-600", bar: "bg-rose-500", pct: totals.salesValue ? (totals.due/totals.salesValue)*100 : 0 },
     ];
     const overdue = installments.filter((r) => r.overdue).slice(0, 8);
     const upcoming = installments.filter((r) => !r.overdue && r.remaining > 0).slice(0, 8);
+    const collectPct = totals.salesValue ? Math.min(100, Math.round((totals.paid/totals.salesValue)*100)) : 0;
+    const seg = (n:number)=> totals.flats ? `${(n/totals.flats)*100}%` : "0%";
     return (
       <div className="space-y-5">
         {header}{banner}
         <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+        {/* HERO SUMMARY */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#16294d] to-indigo-900 text-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.45)]">
+          <div className="absolute -top-24 -right-16 w-72 h-72 rounded-full bg-amber-400/20 blur-3xl" />
+          <div className="absolute -bottom-32 left-1/3 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl" />
+          <div className="relative p-6 lg:p-8 grid lg:grid-cols-[1.4fr_1fr] gap-8">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">Project Overview</p>
+              <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight mt-2">{hub?.project?.name || "Project"}</h2>
+              <p className="text-sm text-slate-300 mt-1">{totals.flats} flats · {totals.customers} customers · {totals.sold} sold · {totals.booked} booked · {totals.available} available</p>
+              <div className="mt-6">
+                <div className="flex justify-between text-xs font-semibold"><span className="text-slate-300">Flat status</span><span>{totals.sold+totals.booked}/{totals.flats} taken</span></div>
+                <div className="mt-2 h-3 rounded-full bg-white/10 overflow-hidden flex">
+                  <div className="bg-blue-400 h-full" style={{width:seg(totals.sold)}} />
+                  <div className="bg-amber-400 h-full" style={{width:seg(totals.booked)}} />
+                  <div className="bg-emerald-400 h-full" style={{width:seg(totals.available)}} />
+                </div>
+                <div className="flex gap-4 mt-2 text-[11px] text-slate-300"><span>● Sold {totals.sold}</span><span>● Booked {totals.booked}</span><span>● Available {totals.available}</span></div>
+              </div>
+              <div className="grid grid-cols-3 gap-3 mt-6">
+                {[["Sales Value",formatCurrency(totals.salesValue)],["Collected",formatCurrency(totals.paid)],["Total Due",formatCurrency(totals.due)]].map(([l,v])=>(
+                  <div key={l} className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur px-4 py-3"><p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{l}</p><p className="font-extrabold tabular-nums mt-1 text-sm lg:text-base">{v}</p></div>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-center">
+              <div className="relative w-44 h-44">
+                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="11"/><circle cx="60" cy="60" r="52" fill="none" stroke="url(#g1)" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${collectPct*3.267} 326.7`}/><defs><linearGradient id="g1"><stop offset="0%" stopColor="#f59e0b"/><stop offset="100%" stopColor="#34d399"/></linearGradient></defs></svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-4xl font-extrabold">{collectPct}%</span><span className="text-[11px] uppercase tracking-widest text-slate-300 font-bold mt-1">Collected</span><span className="text-xs text-slate-400 mt-1">{formatCurrency(totals.paid)}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {cards.map((c) => (
-            <Card key={c.label} className="hover:shadow-[0_8px_24px_rgba(15,23,42,0.09)] hover:-translate-y-0.5 transition-all duration-200"><CardContent className="py-5 px-5">
-              <div className={`w-10 h-10 rounded-xl ring-1 ring-inset ring-black/5 flex items-center justify-center mb-3 ${c.tone}`}><c.icon className="w-5 h-5" /></div>
-              <p className="text-[22px] leading-tight font-extrabold tracking-tight text-gray-900 tabular-nums">{c.value}</p>
-              <p className="text-xs font-bold uppercase tracking-wide text-gray-500 mt-1">{c.label}</p>
-              <p className="text-[11px] text-gray-400 mt-1">{c.sub}</p>
-            </CardContent></Card>
+            <div key={c.label} className="group relative overflow-hidden rounded-3xl bg-white border border-slate-200/80 p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:shadow-[0_18px_40px_rgba(15,23,42,0.12)] hover:-translate-y-1 transition-all duration-300">
+              <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${c.grad}`} />
+              <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${c.grad} text-white shadow-lg flex items-center justify-center mb-4 group-hover:scale-110 transition`}><c.icon className="w-5 h-5" /></div>
+              <p className="text-[22px] leading-tight font-extrabold tracking-tight text-slate-900 tabular-nums">{c.value}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mt-1">{c.label}</p>
+              <p className="text-[11px] text-slate-400 mt-1 min-h-4">{c.sub}</p>
+              <div className="mt-3 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${c.bar}`} style={{width:`${Math.min(100,Math.max(0,c.pct))}%`}}/></div>
+            </div>
           ))}
         </div>
         {units.length === 0 && (
@@ -251,21 +287,27 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
           </CardContent></Card>
         )}
         {(overdue.length > 0 || upcoming.length > 0) && (
-          <div className="grid lg:grid-cols-2 gap-4">
-            {[{ title: "Overdue Installments", rows: overdue, red: true }, { title: "Upcoming Installments", rows: upcoming, red: false }].map((g) => (
-              <Card key={g.title}><CardHeader><CardTitle>{g.title}</CardTitle></CardHeader>
-                <CardContent className="p-0">
+          <div className="grid lg:grid-cols-2 gap-5">
+            {[{ title: "Overdue Installments", rows: overdue, red: true, icon: AlertTriangle }, { title: "Upcoming Installments", rows: upcoming, red: false, icon: CalendarClock }].map((g) => (
+              <div key={g.title} className="overflow-hidden rounded-3xl bg-white border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+                <div className={`flex items-center justify-between px-6 py-4 bg-gradient-to-r ${g.red?"from-rose-600 to-red-500":"from-slate-800 to-indigo-700"} text-white`}>
+                  <div className="flex items-center gap-2.5 font-bold"><g.icon className="w-5 h-5"/><span>{g.title}</span></div>
+                  <span className="text-xs font-bold bg-white/20 rounded-full px-2.5 py-1">{g.rows.length} shown</span>
+                </div>
+                <div>
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
-                    <div key={r.id || i} className={`flex items-center justify-between gap-3 px-6 py-3 border-b border-gray-100 last:border-0 text-sm transition-colors hover:bg-amber-50/70 ${g.red ? "bg-red-50/50" : ""}`}>
-                      <div>
-                        {r.unitId ? <button onClick={() => setSelectedFlat(r.unitId)} className="font-semibold text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</button> : <span className="font-semibold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
-                        <span className="text-gray-500"> · {r.customerName || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</span>
-                        <p className="text-xs text-gray-400 mt-0.5">Due {fmtDate(r.dueDate)}{r.daysOverdue ? ` · ${r.daysOverdue}d overdue` : ""}</p>
+                    <div key={r.id || i} className="flex items-center gap-3 px-5 py-3.5 border-b border-slate-100 last:border-0 hover:bg-amber-50/60 transition">
+                      <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-extrabold text-sm ${g.red?"bg-rose-100 text-rose-700":"bg-indigo-100 text-indigo-700"}`}>{(r.customerName||"?").charAt(0)}</div>
+                      <div className="flex-1 min-w-0">
+                        {r.unitId ? <button onClick={() => setSelectedFlat(r.unitId)} className="font-bold text-slate-800 hover:text-amber-600">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</button> : <span className="font-bold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
+                        <span className="text-slate-500 text-sm"> · {r.customerName || "—"}</span>
+                        <p className="text-xs text-slate-400 mt-0.5">Due {fmtDate(r.dueDate)}{r.customerPhone?` · ${r.customerPhone}`:""}{r.daysOverdue ? <span className="text-rose-600 font-bold"> · {r.daysOverdue}d overdue</span> : ""}</p>
                       </div>
-                      <span className={`font-extrabold tabular-nums whitespace-nowrap ${g.red ? "text-red-600" : "text-gray-800"}`}>{formatCurrency(r.remaining)}</span>
+                      <span className={`font-extrabold tabular-nums whitespace-nowrap rounded-full px-3 py-1 text-sm ${g.red?"bg-rose-50 text-rose-700":"bg-slate-100 text-slate-800"}`}>{formatCurrency(r.remaining)}</span>
                     </div>
                   )) : <p className="p-5 text-sm text-gray-500">Nothing here yet.</p>}
-                </CardContent></Card>
+                </div>
+              </div>
             ))}
           </div>
         )}
