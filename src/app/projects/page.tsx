@@ -2,15 +2,13 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MainLayout } from "@/components/layout/main-layout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ProgressBar } from "@/components/ui/progress-bar";
-import { StatCard } from "@/components/ui/stat-card";
-import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import styles from "./projects.module.css";
 import { PROJECT_STATUS_LABELS } from "@/lib/constants";
 import { projectsApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
-import { Building2, TrendingUp, DollarSign, CheckCircle, Plus, Search, Loader2, X, Pencil, Trash2, Eye } from "lucide-react";
+import { MapPin, Plus, Search, Loader2, X, Pencil, Trash2, ArrowUpRight, CalendarDays, UserRound } from "lucide-react";
 import Link from "next/link";
 
 interface Project {
@@ -30,7 +28,7 @@ interface Project {
 
 const statusVariant: Record<string, "success" | "warning" | "gray" | "info" | "danger" | "default"> = {
   ACTIVE: "success",
-  PLANNING: "info",
+  PLANNING: "default",
   ON_HOLD: "warning",
   COMPLETED: "gray",
   CANCELLED: "danger",
@@ -55,12 +53,23 @@ function ProjectsPageInner() {
   const [error, setError] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   async function fetchProjects() {
+    setLoadFailed(false);
     try {
-      const res = await projectsApi.getAll();
-      setProjects(res.data.data || []);
+      // Search and totals cover the entire register, including subsequent API pages.
+      const results: Project[] = [];
+      let page = 1;
+      while (true) {
+        const { data } = await projectsApi.getAll({ page: String(page), limit: "100" });
+        results.push(...data.data);
+        if (!data.data.length || results.length >= (data.total ?? results.length)) break;
+        page += 1;
+      }
+      setProjects(results);
     } catch {
-      setProjects([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -97,12 +106,16 @@ function ProjectsPageInner() {
     setShowModal(true);
   }
 
-  const filtered = useMemo(() => projects.filter((p) => {
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.location.toLowerCase().includes(search.toLowerCase());
-    const matchFilter = filter === "all" || p.status === filter;
-    return matchSearch && matchFilter;
-  }), [projects, search, filter]);
+  const matches = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return projects.filter(project =>
+      [project.name, project.location, project.manager].some(value => value?.toLowerCase().includes(query))
+    );
+  }, [projects, search]);
+  const filtered = matches.filter(project => filter === "all" || project.status === filter);
+  const budget = projects.reduce((sum, project) => sum + project.budget, 0);
+  const sold = projects.reduce((sum, project) => sum + project.soldUnits, 0);
+  const units = projects.reduce((sum, project) => sum + project.totalUnits, 0);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -156,138 +169,118 @@ function ProjectsPageInner() {
   }
 
   return (
-    <MainLayout title="Projects" subtitle="Manage all real estate & construction projects">
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard title="Total Projects" value={projects.length} icon={Building2} iconColor="text-blue-600" iconBg="bg-blue-50" />
-        <StatCard title="Active" value={projects.filter((p) => p.status === "ACTIVE").length} icon={TrendingUp} iconColor="text-green-600" iconBg="bg-green-50" />
-        <StatCard title="Completed" value={projects.filter((p) => p.status === "COMPLETED").length} icon={CheckCircle} iconColor="text-gray-600" iconBg="bg-gray-100" />
-        <StatCard
-          title="Total Budget"
-          value={`৳${formatNumber(projects.reduce((a, p) => a + p.budget, 0))}`}
-          icon={DollarSign} iconColor="text-purple-600" iconBg="bg-purple-50"
-        />
-      </div>
-
-      {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">{error}</p>}
-      {/* Controls */}
-      <Card className="mb-6">
-        <CardContent className="py-4">
-          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-            <div className="flex gap-3 flex-1">
-              <div className="relative flex-1 max-w-xs">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search projects..."
-                  className="pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-amber-400" />
-              </div>
-              <select value={filter} onChange={(e) => setFilter(e.target.value)}
-                className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
-                <option value="all">All Status</option>
-                <option value="ACTIVE">Active</option>
-                <option value="PLANNING">Planning</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="ON_HOLD">On Hold</option>
-              </select>
-            </div>
-            <button onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium transition-colors">
-              <Plus className="w-4 h-4" /> New Project
+    <MainLayout title="Projects">
+      <div className={styles.portfolio}>
+        <div className={styles.overview}>
+          <div><span>Total budget</span><strong>{loading || loadFailed ? "—" : formatCurrency(budget)}</strong></div>
+          <div><span>Active projects</span><strong>{loading || loadFailed ? "—" : projects.filter(p => p.status === "ACTIVE").length}</strong></div>
+          <div><span>Completed</span><strong>{loading || loadFailed ? "—" : projects.filter(p => p.status === "COMPLETED").length}</strong></div>
+          <div><span>Units sold</span><strong>{loading || loadFailed ? "—" : <>{sold} <small>/ {units}</small></>}</strong></div>
+        </div>
+        <section aria-label="Project register">
+          <div className={styles.toolbar}>
+            <label>
+              <Search size={17} />
+              <input type="search" aria-label="Search projects" placeholder="Search by name, location or manager"
+                value={search} onChange={event => setSearch(event.target.value)} />
+            </label>
+            <button onClick={() => { setError(""); setShowModal(true); }}>
+              <Plus size={18} /> New Project
             </button>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Project Cards */}
-      {loading ? (
-        <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-amber-500" /></div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filtered.length === 0 && (
-            <div className="col-span-3 py-20 text-center text-gray-400 text-sm">No projects found</div>
+          <div className={styles.filters} aria-label="Filter by status" role="group">
+            {Object.entries({ all: "All projects", ...PROJECT_STATUS_LABELS }).map(([key, label]) => {
+              const status = key === "all" ? key : key.toUpperCase();
+              const count = status === "all" ? matches.length : matches.filter(p => p.status === status).length;
+              return (
+                <button key={key} aria-pressed={filter === status} onClick={() => setFilter(status)}>
+                  {label} <span>{loading || loadFailed ? "—" : count}</span>
+                </button>
+              );
+            })}
+          </div>
+          {error && !showModal && <p role="alert" className="px-5 py-3 text-red-700">{error}</p>}
+          {loading ? (
+            <div className={styles.empty}><Loader2 aria-label="Loading projects" className="animate-spin" /></div>
+          ) : loadFailed ? (
+            <div className={styles.empty}>Could not load projects. <button onClick={() => { setLoading(true); fetchProjects(); }}>Retry</button></div>
+          ) : filtered.length === 0 ? (
+            <div className={styles.empty}>
+              {projects.length ? <>No matching projects<button onClick={() => { setSearch(""); setFilter("all"); }}>Clear filters</button></> : "No projects yet"}
+            </div>
+          ) : (
+            <div className={styles.grid}>
+              {filtered.map(project => (
+                <article className={styles.card} key={project.id} data-status={project.status}>
+                  <header className={styles.identity}>
+                    <div className={styles.facade} aria-hidden="true"><i /><i /><i /></div>
+                    <div className={styles.meta}>
+                      <Badge variant={statusVariant[project.status]} className="font-medium text-xs tracking-normal bg-white">
+                        {PROJECT_STATUS_LABELS[project.status.toLowerCase()] ?? project.status}
+                      </Badge>
+                      {project.type}
+                    </div>
+                    <h2><Link href={`/projects/${project.id}`}>{project.name}</Link></h2>
+                    <p><MapPin size={14} />{project.location}</p>
+                  </header>
+                  <div className={styles.details}>
+                    <div className={styles.budget}>
+                      <span>Project budget</span>
+                      <strong>{formatCurrency(project.budget)}</strong>
+                    </div>
+                    <div className={styles.sales}>
+                      <span>Units sold</span>
+                      {project.totalUnits > 0 ? (
+                        <>
+                          <b>{project.soldUnits} / {project.totalUnits}</b>
+                          <progress aria-label="Units sold" value={project.soldUnits} max={project.totalUnits} />
+                        </>
+                      ) : <b>No units</b>}
+                    </div>
+                    <p><UserRound size={15} /><span>Manager</span><b>{project.manager}</b></p>
+                    <p><CalendarDays size={15} /><span>Schedule</span>
+                      <b><time dateTime={project.startDate}>{formatDate(project.startDate)}</time> &ndash; <time dateTime={project.endDate}>{formatDate(project.endDate)}</time></b>
+                    </p>
+                  </div>
+                  <footer className={styles.actions}>
+                    <Link href={`/projects/${project.id}`} aria-label={`View ${project.name}`}>View project <ArrowUpRight size={16} /></Link>
+                    <button onClick={() => openEdit(project)} aria-label={`Edit ${project.name}`} title="Edit project"><Pencil size={16} /></button>
+                    <button onClick={() => handleDelete(project.id)} aria-label={`Delete ${project.name}`} title="Delete project"><Trash2 size={16} /></button>
+                  </footer>
+                </article>
+              ))}
+            </div>
           )}
-          {filtered.map((p) => (
-            <Card key={p.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1 min-w-0">
-                    <Link href={`/projects/${p.id}`} className="font-semibold text-amber-700 hover:underline text-sm leading-tight truncate block">{p.name}</Link>
-                    <p className="text-xs text-gray-400 mt-1">{p.location}</p>
-                  </div>
-                  <Badge variant={statusVariant[p.status] ?? "default"}>
-                    {PROJECT_STATUS_LABELS[p.status.toLowerCase()] ?? p.status}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="text-xs bg-gray-100 text-gray-600 rounded px-2 py-0.5">{p.type}</span>
-                  <span className="text-xs text-gray-400">Manager: {p.manager}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-3 mb-3">
-                  <div className="bg-gray-50 rounded-lg p-2.5">
-                    <p className="text-xs text-gray-400">Budget</p>
-                    <p className="text-sm font-bold text-gray-800 mt-0.5">৳{formatNumber(p.budget)}</p>
-                  </div>
-                  <div className="bg-blue-50 rounded-lg p-2.5">
-                    <p className="text-xs text-gray-400">Units Sold</p>
-                    <p className="text-sm font-bold text-blue-700 mt-0.5">{p.soldUnits} / {p.totalUnits}</p>
-                  </div>
-                </div>
-                <div className="flex justify-between text-xs text-gray-400 pt-3 border-t border-gray-100">
-                  <span>Start: {formatDate(p.startDate)}</span>
-                  <span>End: {formatDate(p.endDate)}</span>
-                </div>
-                <div className="flex justify-end gap-2 mt-4">
-                  <Link
-                    href={`/projects/${p.id}`}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700"
-                  >
-                    <Eye className="w-3.5 h-3.5" /> View
-                  </Link>
-                  <button
-                    onClick={() => openEdit(p)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700"
-                  >
-                    <Pencil className="w-3.5 h-3.5" /> Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(p.id)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-50 hover:bg-red-100 text-red-700"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete
-                  </button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+        </section>
+      </div>
 
       {/* Create Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div role="dialog" aria-label={editId ? "Edit Project" : "New Project"} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-base font-semibold text-gray-900">{editId ? "Edit Project" : "New Project"}</h3>
-              <button onClick={closeModal} className="text-gray-400 hover:text-gray-600">
+              <button aria-label="Close" onClick={closeModal} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleCreate} className="p-6 space-y-4">
               {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-gray-700 mb-1">Project Name *</label>
                   <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-gray-700 mb-1">Location *</label>
                   <input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Type</label>
                   <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue">
                     {["Residential", "Commercial", "Industrial", "Mixed Use"].map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
@@ -296,7 +289,7 @@ function ProjectsPageInner() {
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Status</label>
                   <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400">
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue">
                     <option value="PLANNING">Planning</option>
                     <option value="ACTIVE">Active</option>
                     <option value="ON_HOLD">On Hold</option>
@@ -305,34 +298,34 @@ function ProjectsPageInner() {
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Budget (৳)</label>
                   <input type="number" required min="0" step="0.01" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Total Units</label>
                   <input type="number" min="0" step="1" value={form.totalUnits} onChange={(e) => setForm({ ...form, totalUnits: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Start Date *</label>
                   <input type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">End Date *</label>
                   <input type="date" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-gray-700 mb-1">Manager Name *</label>
                   <input required value={form.manager} onChange={(e) => setForm({ ...form, manager: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue" />
                 </div>
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={closeModal}
                   className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50">Cancel</button>
                 <button type="submit" disabled={saving}
-                  className="px-4 py-2 text-sm bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300 text-white rounded-lg font-medium flex items-center gap-2">
+                  className="px-4 py-2 text-sm bg-brand-action hover:bg-brand-ink disabled:opacity-60 text-white rounded-lg font-medium flex items-center gap-2">
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {editId ? "Update Project" : "Create Project"}
                 </button>
               </div>

@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand-logo";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -7,7 +8,7 @@ import {
   ChevronDown, ChevronRight, Search, Settings, Bell,
   LayoutGrid, Folder, ClipboardList, Receipt,
   Landmark, Phone, TrendingUp, DraftingCompass,
-  Loader2, UserCircle, Building2, Home,
+  Loader2, UserCircle, Home,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -205,7 +206,7 @@ function DropdownItem({ item, onClose, pathname }: { item: NavChild; onClose: ()
       >
         <button className={cn(
           "w-full flex items-center justify-between px-4 py-2 text-sm hover:bg-gray-50",
-          active ? "text-violet-700 bg-violet-50" : "text-gray-700"
+          active ? "text-blue-700 bg-blue-50" : "text-gray-700"
         )}>
           {item.label}
           <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
@@ -219,7 +220,7 @@ function DropdownItem({ item, onClose, pathname }: { item: NavChild; onClose: ()
                 onClick={onClose}
                 className={cn(
                   "flex items-center gap-2 px-4 py-2 text-sm hover:bg-gray-50",
-                  sub.href === pathname ? "text-violet-700 bg-violet-50" : "text-gray-700"
+                  sub.href === pathname ? "text-blue-700 bg-blue-50" : "text-gray-700"
                 )}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-400 flex-shrink-0" />
@@ -238,7 +239,7 @@ function DropdownItem({ item, onClose, pathname }: { item: NavChild; onClose: ()
       onClick={onClose}
       className={cn(
         "block px-4 py-2 text-sm hover:bg-gray-50",
-        item.href === pathname ? "text-violet-700 bg-violet-50 font-medium" : "text-gray-700"
+        item.href === pathname ? "text-blue-700 bg-blue-50 font-medium" : "text-gray-700"
       )}
     >
       {item.label}
@@ -281,7 +282,7 @@ function NavDropdownItem({ item, pathname }: { item: NavItem; pathname: string }
         className={cn(
           "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
           active
-            ? "bg-violet-600 text-white hover:bg-violet-700"
+            ? "bg-blue-600 text-white hover:bg-blue-700"
             : "text-gray-700 hover:bg-gray-100"
         )}
       >
@@ -321,7 +322,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-600" />
+        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
       </div>
     );
   }
@@ -332,15 +333,13 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
         <div className="flex items-center gap-2 px-3 py-2 overflow-visible">
-          <Link href="/project-module" className="mr-2 flex-shrink-0">
-            <div className="w-10 h-10 rounded-full border-2 border-gray-200 flex items-center justify-center bg-white" aria-label="Project module home">
-              <Building2 className="w-5 h-5 text-gray-600" aria-hidden="true" />
-            </div>
+          <Link href="/project-module" aria-label="Project module home" className="mr-2 flex-shrink-0">
+            <BrandLogo size={42} />
           </Link>
 
           <Link
             href="/"
-            className="mr-2 flex flex-shrink-0 items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-violet-700"
+            className="mr-2 flex flex-shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
             title="Go to main dashboard / home"
             aria-label="Go to main dashboard / home"
           >
@@ -365,7 +364,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
                   if (e.key === "Escape") setSearch("");
                 }}
                 placeholder="Search Modules..."
-                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                className="pl-8 pr-3 py-1.5 text-sm border border-gray-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-blue-400"
               />
               {searchQuery && (
                 <div className="absolute right-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-xl py-1 z-[100]">
@@ -377,7 +376,7 @@ export default function ProjectModuleLayout({ children }: { children: React.Reac
                       key={`${item.group}-${item.label}-${item.href}`}
                       href={item.href}
                       onClick={() => setSearch("")}
-                      className="block px-3 py-2 hover:bg-violet-50"
+                      className="block px-3 py-2 hover:bg-blue-50"
                     >
                       <span className="block text-[11px] text-gray-400">{item.group}</span>
                       <span className="block text-sm text-gray-700">{item.label}</span>

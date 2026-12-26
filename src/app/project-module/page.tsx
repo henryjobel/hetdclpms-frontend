@@ -156,12 +156,12 @@ export default function ProjectModulePage() {
   }));
 
   const statCards = [
-    { label: "Total Project", value: totalProject, bg: "bg-gradient-to-br from-yellow-600 to-yellow-800" },
-    { label: "Running Project", value: runningProject, bg: "bg-gradient-to-br from-teal-500 to-teal-700" },
-    { label: "Material Req.", value: materialReqCount, bg: "bg-gradient-to-br from-green-700 to-green-900" },
-    { label: "Service Req.", value: serviceReqCount, bg: "bg-gradient-to-br from-purple-500 to-purple-700" },
-    { label: "Task", value: totalTasks, bg: "bg-gradient-to-br from-orange-400 to-orange-600" },
-    { label: "Unsold Flat", value: unsoldFlat, bg: "bg-gradient-to-br from-blue-700 to-blue-900" },
+    { label: "Total Project", value: totalProject },
+    { label: "Running Project", value: runningProject },
+    { label: "Material Req.", value: materialReqCount },
+    { label: "Service Req.", value: serviceReqCount },
+    { label: "Task", value: totalTasks },
+    { label: "Unsold Flat", value: unsoldFlat },
   ];
 
   const filteredApprovals = pendingApprovals.filter((item) => {
@@ -176,11 +176,11 @@ export default function ProjectModulePage() {
 
   return (
     <div className="p-3 sm:p-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 mb-5">
         {statCards.map((s) => (
-          <div key={s.label} className={`${s.bg} rounded-xl text-white p-4 text-center`}>
+          <div key={s.label} className="bg-white text-brand-ink p-4 first:bg-brand-ink first:text-white">
             <p className="text-xs opacity-80 font-medium">{s.label}</p>
-            <p className="text-2xl font-bold mt-1">{s.value}</p>
+            <p className="text-3xl font-serif mt-1">{s.value}</p>
           </div>
         ))}
       </div>
@@ -218,7 +218,7 @@ export default function ProjectModulePage() {
                   <div className="flex items-start justify-between mb-2">
                     <Link
                       href={`/project-module/details-summary/${project.id}`}
-                      className="text-sm font-semibold text-violet-700 hover:underline"
+                      className="text-sm font-semibold text-blue-700 hover:underline"
                     >
                       {project.name}
                     </Link>
@@ -258,7 +258,7 @@ export default function ProjectModulePage() {
                     </div>
                     <div className="text-right text-[11px]">
                       <span className="text-gray-500">Total Tasks </span>
-                      <span className="text-violet-600 font-semibold">{projectTaskCount}</span>
+                      <span className="text-blue-600 font-semibold">{projectTaskCount}</span>
                       <br />
                       <span className="text-gray-500">Completed </span>
                       <span className="bg-green-500 text-white text-[10px] rounded px-1">{projectCompletedTasks}</span>
@@ -272,8 +272,8 @@ export default function ProjectModulePage() {
 
         <div className="flex-1 space-y-4">
           <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
-            <h3 className="text-sm font-semibold text-gray-700 mb-1">PROJECT STATUS SUMMARY</h3>
-            <p className="text-xs text-gray-400 mb-3">Current Overview</p>
+            <h3 className="text-sm font-semibold text-gray-700 mb-1">Project status</h3>
+            
             <div className="flex items-center justify-center gap-4">
               <ResponsiveContainer width={160} height={160}>
                 <PieChart>
@@ -337,7 +337,7 @@ export default function ProjectModulePage() {
                   value={voucherSearch}
                   onChange={(e) => setVoucherSearch(e.target.value)}
                   placeholder="Search with Project/Code/Reference..."
-                  className="pl-7 pr-2 py-1.5 text-xs border border-gray-200 rounded-lg w-full focus:outline-none focus:ring-1 focus:ring-violet-400"
+                  className="pl-7 pr-2 py-1.5 text-xs border border-gray-200 rounded-lg w-full focus:outline-none focus:ring-1 focus:ring-blue-400"
                 />
               </div>
             </div>

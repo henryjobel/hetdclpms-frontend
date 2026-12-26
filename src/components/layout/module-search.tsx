@@ -42,13 +42,13 @@ export function ModuleSearch() {
         }}
         placeholder="Search Modules..."
         aria-label="Search modules"
-        className="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg w-56 focus:outline-none focus:ring-2 focus:ring-amber-400"
+        className="pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg w-56 focus:outline-none focus:ring-2 focus:ring-blue-400"
       />
       {q && (
         <div className="absolute right-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-xl py-1 z-[100]">
           {results.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">No module found for “{search.trim()}”</p>}
           {results.map((item) => (
-            <Link key={`${item.group}-${item.label}-${item.href}`} href={item.href} onClick={() => setSearch("")} className="block px-3 py-2 hover:bg-amber-50">
+            <Link key={`${item.group}-${item.label}-${item.href}`} href={item.href} onClick={() => setSearch("")} className="block px-3 py-2 hover:bg-blue-50">
               <span className="block text-[11px] text-gray-400">{item.group}</span>
               <span className="block text-sm text-gray-700">{item.label}</span>
             </Link>

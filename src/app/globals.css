@@ -1,63 +1,68 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f9fafb;
-  --foreground: #111827;
+@theme {
+  --color-brand-blue: #1b87c7;
+  --color-brand-green: #37ac4e;
+  --color-brand-action: #136c9f;
+  --color-brand-ink: #123e58;
+  --color-blue-500: var(--color-brand-blue);
+  --color-blue-600: var(--color-brand-action);
+  --color-blue-700: #105b86;
+  --color-green-500: var(--color-brand-green);
+  --color-gray-50: #f5f8fa;
+  --color-gray-100: #edf2f5;
+  --color-gray-200: #dbe4e9;
+  --color-gray-400: #65757e;
+  --font-serif: Georgia, Cambria, serif;
+}
+:root { --ink: var(--color-brand-ink); --rule: #d7e2e8; --paper: #f5f8fa; }
+body { background: var(--paper); color: #203744; font-family: "Segoe UI", Arial, sans-serif; }
+:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 3px; }
+.workspace-sidebar { background: #fff; }
+.workspace-sidebar nav { scrollbar-width: thin; scrollbar-color: #c8cfc4 transparent; }
+.mobile-navigation { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: transparent; }
+.mobile-navigation::backdrop { background: #14261ccd; }
+.drawer-close { position: fixed; top: 18px; left: 13.2rem; z-index: 31; font-size: 24px; width: 34px; }
+
+main table { font-variant-numeric: tabular-nums; }
+main thead th { background: #ebf3f7; color: #355467; font-size: .71rem; font-weight: 650; letter-spacing: .045em; border-bottom: 1px solid #cddde5; }
+main tbody td { border-bottom-color: #e5e7df; }
+main tbody tr:hover { background-color: #eff7fb; }
+
+.login-layout { display: grid; grid-template-columns: 1fr 1fr; min-height: 100svh; }
+.login-cover { border-top: 5px solid var(--color-brand-blue); background: var(--color-brand-ink); color: #fff; padding: clamp(28px,5vw,84px); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.login-brand { display: flex; align-items: center; gap: 12px; font-size: .95rem; font-weight: 650; letter-spacing: .12em; }
+.login-cover h1 { font: 400 clamp(3.5rem,6vw,7rem)/.98 Georgia,serif; letter-spacing: -.055em; margin: auto 0; padding-block: 3rem; }
+.login-cover em { color: #a6e5b1; }
+.elevation { height: clamp(110px,22vh,210px); display: flex; align-items: flex-end; border-bottom: 2px solid #94c6d8; }
+.elevation i { flex: 1; height: 70%; border: 1px solid #94c6d8; background-image: repeating-linear-gradient(0deg,transparent 0 14px,#77aac2 14px 15px),repeating-linear-gradient(90deg,transparent 0 16px,#77aac2 16px 17px); }
+.elevation i:nth-child(2) { border-top: 3px solid var(--color-brand-green); height: 100%; flex: .8; }
+.elevation i:last-child { height: 45%; flex: 1.4; }
+.login-panel { background: #f7fafb; display: grid; place-items: center; padding: 32px; }
+.login-panel input { background: white; }
+.login-panel button[type="submit"] {
+  min-height: 48px;
+  background-color: var(--color-brand-action, #136c9f);
+  color: white;
+  cursor: pointer;
+}
+.login-panel button[type="submit"]:enabled:hover { background-color: var(--color-brand-ink, #123e58); }
+.login-panel button[type="submit"]:disabled { cursor: wait; }
+@media (max-width: 760px) {
+ .login-layout { grid-template-columns: 1fr; }
+
+ .login-layout { grid-template-rows: auto 1fr; }
+ .login-cover { padding: 24px; }
+ .login-cover h1 { font-size: 2.35rem; padding: 24px 0 0; }
+ .login-cover h1 br { display: none; }
+ .login-cover h1 em { margin-inline: .16em; }
+ .elevation { display: none; }
+ .login-panel { align-items: start; padding: 36px 24px; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+/* Primary controls in the operational forms share the HET action colour. */
+@layer utilities {
+  :is(button, a, input[type="submit"]).bg-amber-500 { background-color: var(--color-brand-action); }
+  :is(button, a, input[type="submit"]).hover\:bg-amber-600:hover { background-color: var(--color-brand-ink); }
+  :is(input, textarea, select).focus\:ring-amber-400:focus { --tw-ring-color: var(--color-brand-blue); }
 }
-
-* {
-  box-sizing: border-box;
-}
-
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-
-/* Content polish: fields, forms, cards, tables inside <main> only.
-   Sidebar, header and menu/tab bars keep their original design. */
-main table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
-main thead th {
-  background: linear-gradient(90deg,#0f172a,#16294d,#312e81); color: #fff; font-size: 11px; font-weight: 700;
-  letter-spacing: .06em; text-transform: uppercase; padding-top: 10px; padding-bottom: 10px;
-  border-bottom: 2px solid #f59e0b; white-space: nowrap; padding-left:14px; padding-right:14px;
-}
-main tbody td { padding-top: 11px; padding-bottom: 11px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-main tbody tr { transition: background .15s ease; }
-main tbody tr:hover { background: #fffbeb; }
-main input, main select, main textarea {
-  border: 1px solid #e2e8f0 !important; border-radius: 10px !important;
-  background: #fff; padding: 9px 12px; font-size: 14px; color: #0f172a;
-  box-shadow: 0 1px 2px rgba(15,23,42,.04); transition: border-color .15s, box-shadow .15s;
-}
-main input::placeholder, main textarea::placeholder { color: #94a3b8; }
-main input:focus, main select:focus, main textarea:focus {
-  outline: none; border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,.18);
-}
-main form button, main table button { border-radius: 10px; transition: all .15s ease; }
-main form button:active, main table button:active { transform: translateY(1px); }
-
-/* Premium content for every project tab (menus/sidebar/tabs unchanged) */
-main h2, main h3 { letter-spacing:-.02em; }
-main button { font-weight:600; }
-main input, main select, main textarea { border-radius:12px !important; }
-main table { overflow:hidden; border-radius:16px; }
-main tbody tr:nth-child(even) { background:#f8fafc; }
-main tbody tr:hover { background:#fffbeb; }

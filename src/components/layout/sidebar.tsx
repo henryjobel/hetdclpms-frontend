@@ -1,4 +1,5 @@
 "use client";
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -327,16 +328,17 @@ function SidebarItem({ item, level = 0, activeHref }: SidebarItemProps) {
     return (
       <div>
         <button
+          aria-expanded={open}
           onClick={() => setOpen(!open)}
           style={indentStyle}
           className={cn(
             "w-full min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
             activeBranch
-              ? "text-amber-700 hover:bg-gray-100 hover:text-amber-800"
+              ? "text-blue-700 hover:bg-gray-100 hover:text-blue-800"
               : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
           )}
         >
-          <item.icon className={cn("w-4 h-4 flex-shrink-0", activeBranch && "text-amber-600")} />
+          <item.icon className={cn("w-4 h-4 flex-shrink-0", activeBranch && "text-blue-600")} />
           <span className="min-w-0 flex-1 truncate text-left" title={item.label}>{item.label}</span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </button>
@@ -361,12 +363,12 @@ function SidebarItem({ item, level = 0, activeHref }: SidebarItemProps) {
         level === 0
           ? "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
           : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
-        isActive && "bg-amber-500 text-white shadow-sm hover:bg-amber-500 hover:text-white"
+        isActive && "bg-brand-action text-white shadow-sm hover:bg-brand-action hover:text-white"
       )}
     >
       <item.icon className={cn("w-4 h-4 flex-shrink-0", isActive && "text-white")} />
       <span className="min-w-0 flex-1 truncate" title={item.label}>{item.label}</span>
-      {isActive && <span className="ml-auto h-5 w-1 rounded-full bg-white/80" />}
+      {isActive && <span className="ml-auto h-5 w-1 rounded-full bg-brand-green" />}
     </Link>
   );
 }
@@ -376,12 +378,10 @@ export function Sidebar() {
   const pathname = usePathname();
   const activeHref = bestActiveHref(pathname);
   return (
-    <aside className="fixed inset-y-0 left-0 w-80 bg-white border-r border-gray-200 flex flex-col z-30">
+    <aside className="workspace-sidebar fixed inset-y-0 left-0 w-64 bg-white border-r border-gray-200 flex flex-col z-30">
       {/* Logo */}
       <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-200">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center flex-shrink-0">
-          <Building2 className="w-5 h-5 text-white" />
-        </div>
+        <BrandLogo size={48} />
         <div>
           <p className="font-bold text-gray-900 text-sm leading-tight">{APP_NAME}</p>
           <p className="text-xs text-gray-400 leading-tight">Property Management</p>
@@ -398,7 +398,7 @@ export function Sidebar() {
       {/* Footer */}
       <div className="px-4 py-4 border-t border-gray-200">
         <div className="flex items-center gap-3 px-2">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0">
+          <div className="w-8 h-8 rounded-full bg-brand-action flex items-center justify-center flex-shrink-0">
             <span className="text-white text-xs font-bold">{user ? user.name.split(" ").map((n) => n[0]).join("").substring(0, 2).toUpperCase() : "—"}</span>
           </div>
           <div className="flex-1 min-w-0">
