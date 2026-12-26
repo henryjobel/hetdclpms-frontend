@@ -236,9 +236,17 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
       This project has no flat/land units yet. Add a flat from the Flats tab, or add a unit in the Real Estate module.
     </div>
   );
+  const counts = { SOLD:0, BOOKED:0, AVAILABLE:0 } as Record<string,number>;
+  units.forEach((u)=>{ const st=String(u.effectiveStatus||u.status||"").toUpperCase(); if(st in counts) counts[st]++; });
+  const barCls=(st:string)=> st==="AVAILABLE"?"from-emerald-400 to-teal-500":st==="BOOKED"?"from-amber-400 to-orange-500":st==="HANDED_OVER"?"from-purple-500 to-violet-600":"from-blue-500 to-indigo-600";
   return (
     <>
-      <p className="text-xs text-gray-400 mb-3">Click a flat/land unit to see full details — buyer, down payment, installments, paid/due amounts, and schedule.</p>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {[["SOLD",counts.SOLD,"bg-blue-600"],["BOOKED",counts.BOOKED,"bg-amber-500"],["AVAILABLE",counts.AVAILABLE,"bg-emerald-500"]].map(([l,n,c]:any)=>(
+          <span key={l} className="inline-flex items-center gap-2 rounded-full bg-slate-900 text-white pl-2 pr-3 py-1.5 text-xs font-bold shadow"><span className={`w-5 h-5 rounded-full ${c} flex items-center justify-center text-[11px]`}>{n}</span>{l}</span>
+        ))}
+        <span className="text-xs text-slate-400 ml-1">Click a flat/land unit to see full details — buyer, down payment, installments, paid/due and schedule.</span>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         {units.map((u) => {
           const s = u.sale || arr(u.sales).find((x: any) => String(x.status || "").toUpperCase() !== "CANCELLED")
@@ -246,15 +254,22 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
           const st = String(u.effectiveStatus || u.status || "").toUpperCase();
           const listP = num(u.listPrice ?? u.price);
           const saleP = u.salePrice != null ? num(u.salePrice) : (u.sale?.saleAmount != null ? num(u.sale.saleAmount) : null);
+          const paidAmt = num(s?.paidAmount ?? s?.paid); const totalAmt = saleP ?? listP;
+          const pct = totalAmt && paidAmt ? Math.min(100, Math.round((paidAmt/totalAmt)*100)) : 0;
           return (
             <button key={u.id} onClick={() => setSelected(u.id)} title="View full details"
-              className="rounded-2xl border border-gray-200/90 p-4 text-left bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:border-amber-300 hover:shadow-[0_10px_28px_rgba(15,23,42,0.10)] hover:-translate-y-0.5 transition-all duration-200">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-extrabold tracking-tight text-gray-900">{u.type || "FLAT"} {u.unitNo}</p>
-                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusCls(st)}`}>{st.replace("_", " ")}</span>
+              className="group relative overflow-hidden rounded-3xl border border-slate-200/80 p-5 text-left bg-white shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:shadow-[0_20px_44px_rgba(15,23,42,0.14)] hover:-translate-y-1 transition-all duration-300">
+              <div className={`absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r ${barCls(st)}`} />
+              <div className="flex items-start justify-between gap-2">
+                <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">{u.type || "FLAT"}</p><p className="text-xl font-extrabold tracking-tight text-slate-900 mt-0.5">{u.unitNo}</p></div>
+                <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide ${statusCls(st)}`}>{st.replace("_", " ")}</span>
               </div>
-              <p className="text-xs text-gray-500 mt-2 leading-relaxed tabular-nums">{u.floor ? `Floor ${u.floor} · ` : ""}{u.size ? `${u.size} ${u.sizeUnit || ""} · ` : ""}List {formatCurrency(listP)}{saleP != null && saleP !== listP ? <span className="block text-gray-700 font-semibold">Sale {formatCurrency(saleP)}</span> : null}</p>
-              <p className="text-xs mt-2 pt-2 border-t border-gray-100">{s ? <span className="text-gray-700">{s.customerName}{s.dueAmount != null ? <span className="text-red-600 font-semibold"> · Due {formatCurrency(num(s.dueAmount))}</span> : null}</span> : <span className="text-gray-400">No buyer</span>}</p>
+              <p className="text-xs text-slate-500 mt-3 tabular-nums">{u.floor ? `Floor ${u.floor}` : ""}{u.floor&&u.size?" · ":""}{u.size ? `${u.size} ${u.sizeUnit || ""}` : ""}</p>
+              <p className="mt-2"><span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">List Price</span><span className="font-extrabold text-slate-900 tabular-nums">{formatCurrency(listP)}</span>{saleP != null && saleP !== listP ? <span className="block text-xs text-slate-500 font-semibold mt-0.5">Sale {formatCurrency(saleP)}</span> : null}</p>
+              {s && paidAmt>0 && <div className="mt-3"><div className="flex justify-between text-[11px] font-bold"><span className="text-emerald-600">Paid {pct}%</span><span className="text-slate-400 tabular-nums">{formatCurrency(paidAmt)}</span></div><div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500" style={{width:`${pct}%`}}/></div></div>}
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2.5">
+                {s ? <><span className="w-8 h-8 shrink-0 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 text-white flex items-center justify-center font-extrabold text-xs">{(s.customerName||"?").charAt(0)}</span><span className="min-w-0"><span className="block text-xs font-bold text-slate-700 truncate">{s.customerName}</span>{s.dueAmount != null ? <span className="block text-[11px] text-rose-600 font-bold tabular-nums">Due {formatCurrency(num(s.dueAmount))}</span> : null}</span></> : <span className="text-xs text-slate-400 font-semibold">No buyer yet</span>}
+              </div>
             </button>
           );
         })}
