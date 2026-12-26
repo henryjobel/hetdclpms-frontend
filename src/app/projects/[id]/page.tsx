@@ -923,6 +923,16 @@ export default function ProjectDetailPage() {
         ))}
       </div>
 
+      {tab !== "Overview" && (
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#16294d] to-indigo-900 text-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.45)] px-6 py-5 mb-5">
+          <div className="absolute -top-20 -right-10 w-64 h-64 rounded-full bg-amber-400/20 blur-3xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            <div><p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">{project.name}</p>
+            <h2 className="text-2xl font-extrabold tracking-tight mt-1">{tab}</h2></div>
+            <span className="text-xs font-bold bg-white/10 border border-white/15 rounded-full px-3 py-1.5">{project.type} · {project.location}</span>
+          </div>
+        </div>
+      )}
       {/* ══ DASHBOARD ══════════════════════════════════════════════════════════ */}
       {HUB_TABS.includes(tab) && <ProjectHub projectId={project.id} section={tab} />}
       {tab === "Team & Flats" && <ProjectOverview projectId={project.id} />}
