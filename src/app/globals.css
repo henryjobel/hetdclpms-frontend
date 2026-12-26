@@ -29,3 +29,27 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+
+/* Content polish: fields, forms, cards, tables inside <main> only.
+   Sidebar, header and menu/tab bars keep their original design. */
+main table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+main thead th {
+  background: #f8fafc; color: #64748b; font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; padding-top: 10px; padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+main tbody td { padding-top: 11px; padding-bottom: 11px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+main tbody tr { transition: background .15s ease; }
+main tbody tr:hover { background: #fffbeb; }
+main input, main select, main textarea {
+  border: 1px solid #e2e8f0 !important; border-radius: 10px !important;
+  background: #fff; padding: 9px 12px; font-size: 14px; color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04); transition: border-color .15s, box-shadow .15s;
+}
+main input::placeholder, main textarea::placeholder { color: #94a3b8; }
+main input:focus, main select:focus, main textarea:focus {
+  outline: none; border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,.18);
+}
+main form button, main table button { border-radius: 10px; transition: all .15s ease; }
+main form button:active, main table button:active { transform: translateY(1px); }

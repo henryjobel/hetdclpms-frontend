@@ -17,7 +17,7 @@ const variantStyles = {
 
 export function Badge({ children, variant = "default", className }: BadgeProps) {
   return (
-    <span className={cn("inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium", variantStyles[variant], className)}>
+    <span className={cn("inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide ring-1 ring-inset ring-black/5", variantStyles[variant], className)}>
       {children}
     </span>
   );

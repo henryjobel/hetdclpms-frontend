@@ -239,7 +239,7 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
   return (
     <>
       <p className="text-xs text-gray-400 mb-3">Click a flat/land unit to see full details — buyer, down payment, installments, paid/due amounts, and schedule.</p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         {units.map((u) => {
           const s = u.sale || arr(u.sales).find((x: any) => String(x.status || "").toUpperCase() !== "CANCELLED")
             || u.booking || arr(u.bookings).find((x: any) => String(x.status || "").toUpperCase() === "ACTIVE");
@@ -248,13 +248,13 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
           const saleP = u.salePrice != null ? num(u.salePrice) : (u.sale?.saleAmount != null ? num(u.sale.saleAmount) : null);
           return (
             <button key={u.id} onClick={() => setSelected(u.id)} title="View full details"
-              className="rounded-xl border border-gray-200 p-3 text-left hover:border-amber-400 hover:shadow-sm transition bg-white">
+              className="rounded-2xl border border-gray-200/90 p-4 text-left bg-white shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:border-amber-300 hover:shadow-[0_10px_28px_rgba(15,23,42,0.10)] hover:-translate-y-0.5 transition-all duration-200">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-bold text-gray-900">{u.type || "FLAT"} {u.unitNo}</p>
+                <p className="font-extrabold tracking-tight text-gray-900">{u.type || "FLAT"} {u.unitNo}</p>
                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusCls(st)}`}>{st.replace("_", " ")}</span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">{u.floor ? `Floor ${u.floor} · ` : ""}{u.size ? `${u.size} ${u.sizeUnit || ""} · ` : ""}List {formatCurrency(listP)}{saleP != null && saleP !== listP ? <span className="block text-gray-700 font-semibold">Sale {formatCurrency(saleP)}</span> : null}</p>
-              <p className="text-xs mt-1">{s ? <span className="text-gray-700">{s.customerName}{s.dueAmount != null ? <span className="text-red-600 font-semibold"> · Due {formatCurrency(num(s.dueAmount))}</span> : null}</span> : <span className="text-gray-400">No buyer</span>}</p>
+              <p className="text-xs text-gray-500 mt-2 leading-relaxed tabular-nums">{u.floor ? `Floor ${u.floor} · ` : ""}{u.size ? `${u.size} ${u.sizeUnit || ""} · ` : ""}List {formatCurrency(listP)}{saleP != null && saleP !== listP ? <span className="block text-gray-700 font-semibold">Sale {formatCurrency(saleP)}</span> : null}</p>
+              <p className="text-xs mt-2 pt-2 border-t border-gray-100">{s ? <span className="text-gray-700">{s.customerName}{s.dueAmount != null ? <span className="text-red-600 font-semibold"> · Due {formatCurrency(num(s.dueAmount))}</span> : null}</span> : <span className="text-gray-400">No buyer</span>}</p>
             </button>
           );
         })}
