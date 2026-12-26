@@ -35,9 +35,9 @@ body {
    Sidebar, header and menu/tab bars keep their original design. */
 main table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 main thead th {
-  background: #f8fafc; color: #64748b; font-size: 11px; font-weight: 700;
+  background: linear-gradient(90deg,#0f172a,#16294d,#312e81); color: #fff; font-size: 11px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; padding-top: 10px; padding-bottom: 10px;
-  border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+  border-bottom: 2px solid #f59e0b; white-space: nowrap; padding-left:14px; padding-right:14px;
 }
 main tbody td { padding-top: 11px; padding-bottom: 11px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
 main tbody tr { transition: background .15s ease; }
@@ -53,3 +53,11 @@ main input:focus, main select:focus, main textarea:focus {
 }
 main form button, main table button { border-radius: 10px; transition: all .15s ease; }
 main form button:active, main table button:active { transform: translateY(1px); }
+
+/* Premium content for every project tab (menus/sidebar/tabs unchanged) */
+main h2, main h3 { letter-spacing:-.02em; }
+main button { font-weight:600; }
+main input, main select, main textarea { border-radius:12px !important; }
+main table { overflow:hidden; border-radius:16px; }
+main tbody tr:nth-child(even) { background:#f8fafc; }
+main tbody tr:hover { background:#fffbeb; }
