@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TYPES = ["CONTRACTOR", "CONSULTANT", "ENGINEER", "ACCOUNTANT", "SUPPLIER", "OTHER"];
-const inp = "w-full rounded-md border px-3 py-2 text-sm bg-background";
+const inp = "w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white shadow-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400/60 focus:border-amber-400";
 
 // Everything about one project in one place: flats count/price/sell,
 // who is working (contractor/consultant/engineer/accountant/supplier),
@@ -56,22 +56,22 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-4">
       {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[["Total Budget", ov.totals.budget], ["Flats Sold / Total", `${ov.totals.flatsSold}/${ov.totals.flatsTotal}`], ["Flat List Value", ov.totals.listValue], ["Sell Value", ov.totals.sellValue],
           ["Collected", ov.totals.collected], ["Due", ov.totals.due], ["Team Contract / Paid", `${formatCurrency(ov.totals.partyContract)} / ${formatCurrency(ov.totals.partyPaid)}`], ["Expense", ov.totals.expenseTotal]].map(([l, v]: any) => (
-          <Card key={l}><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">{l}</CardTitle></CardHeader>
-            <CardContent className="text-lg font-bold">{typeof v === "number" ? formatCurrency(v) : v}</CardContent></Card>))}
+          <Card key={l} className="hover:shadow-[0_8px_24px_rgba(15,23,42,0.09)] hover:-translate-y-0.5 transition-all duration-200"><CardHeader className="pb-1"><CardTitle className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{l}</CardTitle></CardHeader>
+            <CardContent className="text-xl font-extrabold tracking-tight text-gray-900 tabular-nums">{typeof v === "number" ? formatCurrency(v) : v}</CardContent></Card>))}
       </div>
       <Card><CardHeader><CardTitle>Project Team — Who Is Working</CardTitle></CardHeader><CardContent>
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Type</th><th>Name</th><th>Role/Company</th><th>Phone</th><th>Contract</th><th>Paid</th><th>Due</th><th /></tr></thead>
         <tbody>
           {ov.parties.map((p: any) => <tr key={p.id} className="border-b"><td className="py-2"><Badge>{p.partyType}</Badge></td><td className="font-medium">{p.name}</td><td>{p.role || p.company || "-"}</td><td>{p.phone || "-"}</td><td>{formatCurrency(p.contractValue)}</td><td>{formatCurrency(p.paidAmount)}</td><td>{formatCurrency(p.contractValue - p.paidAmount)}</td>
-            <td><button onClick={() => removeParty(p)} className="flex items-center gap-1 rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" /> Remove</button></td></tr>)}
+            <td><button onClick={() => removeParty(p)} className="flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/50 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition"><Trash2 className="h-3.5 w-3.5" /> Remove</button></td></tr>)}
           {ov.contractorAssigns.map((c: any) => <tr key={c.id} className="border-b"><td className="py-2"><Badge>CONTRACTOR</Badge></td><td className="font-medium">{c.contractor?.name}</td><td>{c.contractor?.specialty || "-"}</td><td>{c.contractor?.phone || "-"}</td><td>{formatCurrency(c.contractValue)}</td><td>{formatCurrency(c.paid)}</td><td>{formatCurrency(c.contractValue - c.paid)}</td><td /></tr>)}
           {ov.designRecords.filter((d: any) => d.consultant).map((d: any) => <tr key={d.id} className="border-b"><td className="py-2"><Badge>CONSULTANT</Badge></td><td className="font-medium">{d.consultant.name}</td><td>{d.consultant.company || d.consultant.consultantType}</td><td>{d.consultant.phone || "-"}</td><td>{formatCurrency(d.feeAmount)}</td><td>{formatCurrency(d.paidAmount)}</td><td>{formatCurrency(d.feeAmount - d.paidAmount)}</td><td /></tr>)}
           {!ov.parties.length && !ov.contractorAssigns.length && <tr><td colSpan={8} className="py-3 text-muted-foreground">No one added yet — add someone below.</td></tr>}
         </tbody></table></div>
-        <form onSubmit={addParty} className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+        <form onSubmit={addParty} className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
           <select className={inp} value={form.partyType} onChange={(e) => setForm({ ...form, partyType: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           <input className={inp} placeholder="Name *" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <input className={inp} placeholder="Company" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
@@ -80,7 +80,7 @@ export default function ProjectOverview({ projectId }: { projectId: string }) {
           <input className={inp} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <input className={inp} type="number" min="0" placeholder="Contract value" value={form.contractValue} onChange={(e) => setForm({ ...form, contractValue: e.target.value })} />
           <input className={inp} type="number" min="0" placeholder="Paid" value={form.paidAmount} onChange={(e) => setForm({ ...form, paidAmount: e.target.value })} />
-          <button className="flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground"><Plus className="h-4 w-4" /> Project-e add koro</button>
+          <button className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-amber-500/25 transition"><Plus className="h-4 w-4" /> Add to Project</button>
         </form>
       </CardContent></Card>
       <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />

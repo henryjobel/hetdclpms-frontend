@@ -20,8 +20,8 @@ import {
 // every field is optional, totals are derived client-side when missing, and if
 // the hub endpoint is not deployed yet we fall back to the units list.
 export const HUB_TABS = ["Overview", "Flats", "Customers", "Installments", "Materials"];
-const inp = "w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 bg-gray-50";
-const lbl = "block text-xs font-medium text-gray-700 mb-1";
+const inp = "w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400/60 focus:border-amber-400 bg-white shadow-sm placeholder:text-gray-400";
+const lbl = "block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1.5";
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const arr = (v: any): any[] => (Array.isArray(v) ? v : []);
 const fmtDate = (d: any) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
@@ -198,7 +198,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
 
   const demoBtn = (
     <button disabled={busy} onClick={seedDemo}
-      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold rounded-lg shadow">
+      className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow-md shadow-purple-600/20 transition">
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} Load Demo (8 Flats)
     </button>
   );
@@ -206,7 +206,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
     <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
       <p className="text-sm text-gray-500">{hub?.project?.name ? `${hub.project.name} · ` : ""}{totals.flats} flats · {totals.customers} customers</p>
       <div className="flex gap-2">
-        <button disabled={busy} onClick={() => load()} className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-lg">
+        <button disabled={busy} onClick={() => load()} className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-xl shadow-sm transition">
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
         </button>
         {demoBtn}
@@ -236,11 +236,11 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
         <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
         <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {cards.map((c) => (
-            <Card key={c.label}><CardContent className="py-4">
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-2 ${c.tone}`}><c.icon className="w-5 h-5" /></div>
-              <p className="text-xl font-bold text-gray-900">{c.value}</p>
-              <p className="text-xs font-semibold text-gray-600">{c.label}</p>
-              <p className="text-[11px] text-gray-400 mt-0.5">{c.sub}</p>
+            <Card key={c.label} className="hover:shadow-[0_8px_24px_rgba(15,23,42,0.09)] hover:-translate-y-0.5 transition-all duration-200"><CardContent className="py-5 px-5">
+              <div className={`w-10 h-10 rounded-xl ring-1 ring-inset ring-black/5 flex items-center justify-center mb-3 ${c.tone}`}><c.icon className="w-5 h-5" /></div>
+              <p className="text-[22px] leading-tight font-extrabold tracking-tight text-gray-900 tabular-nums">{c.value}</p>
+              <p className="text-xs font-bold uppercase tracking-wide text-gray-500 mt-1">{c.label}</p>
+              <p className="text-[11px] text-gray-400 mt-1">{c.sub}</p>
             </CardContent></Card>
           ))}
         </div>
@@ -256,13 +256,13 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
               <Card key={g.title}><CardHeader><CardTitle>{g.title}</CardTitle></CardHeader>
                 <CardContent className="p-0">
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
-                    <div key={r.id || i} className={`flex items-center justify-between px-5 py-2.5 border-b text-sm ${g.red ? "bg-red-50/60" : ""}`}>
+                    <div key={r.id || i} className={`flex items-center justify-between gap-3 px-6 py-3 border-b border-gray-100 last:border-0 text-sm transition-colors hover:bg-amber-50/70 ${g.red ? "bg-red-50/50" : ""}`}>
                       <div>
                         {r.unitId ? <button onClick={() => setSelectedFlat(r.unitId)} className="font-semibold text-amber-600 hover:underline">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</button> : <span className="font-semibold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
                         <span className="text-gray-500"> · {r.customerName || "—"}{r.customerPhone ? ` · ${r.customerPhone}` : ""}</span>
-                        <p className="text-xs text-gray-400">Due {fmtDate(r.dueDate)}{r.daysOverdue ? ` · ${r.daysOverdue}d overdue` : ""}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">Due {fmtDate(r.dueDate)}{r.daysOverdue ? ` · ${r.daysOverdue}d overdue` : ""}</p>
                       </div>
-                      <span className={`font-bold ${g.red ? "text-red-600" : "text-gray-800"}`}>{formatCurrency(r.remaining)}</span>
+                      <span className={`font-extrabold tabular-nums whitespace-nowrap ${g.red ? "text-red-600" : "text-gray-800"}`}>{formatCurrency(r.remaining)}</span>
                     </div>
                   )) : <p className="p-5 text-sm text-gray-500">Nothing here yet.</p>}
                 </CardContent></Card>
@@ -291,7 +291,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Flats ({rows.length}) <span className="text-xs font-normal text-gray-400">— click a flat for full details</span></CardTitle>
-              <button onClick={() => setShowFlatForm(!showFlatForm)} className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow">
+              <button onClick={() => setShowFlatForm(!showFlatForm)} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-md shadow-amber-500/25 transition">
                 <Plus className="w-3.5 h-3.5" /> Add Flat
               </button>
             </div>
@@ -305,7 +305,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
           </CardHeader>
           <CardContent className="p-0 overflow-x-auto">
             {showFlatForm && (
-              <form onSubmit={submitFlat} className="m-4 p-4 border border-amber-200 bg-amber-50/50 rounded-xl">
+              <form onSubmit={submitFlat} className="m-4 p-5 border border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-white rounded-2xl shadow-sm">
                 <p className="text-sm font-bold text-gray-800 mb-3">New Flat</p>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div><label className={lbl}>Flat / Unit No *</label>
