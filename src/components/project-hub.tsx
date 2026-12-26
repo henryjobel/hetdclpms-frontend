@@ -10,8 +10,8 @@ import { realEstateApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
 import {
-  AlertTriangle, Building2, CheckCircle2, HandCoins, Loader2, Phone, Plus,
-  RefreshCw, Sparkles, Users, Wallet, X, TrendingUp, CalendarClock,
+  AlertTriangle, ArrowUpRight, Loader2, Phone, Plus,
+  RefreshCw, Sparkles, X, CalendarClock,
 } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -83,7 +83,7 @@ function deriveCustomers(units: any[], materials: any[]): any[] {
   return [...map.values()];
 }
 
-export default function ProjectHub({ projectId, section }: { projectId: string; section: string }) {
+export default function ProjectHub({ projectId, section, onNavigate }: { projectId: string; section: string; onNavigate: (name: string) => void }) {
   const router = useRouter();
   const [hub, setHub] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -198,7 +198,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
 
   const demoBtn = (
     <button disabled={busy} onClick={seedDemo}
-      className="flex items-center gap-1.5 px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl shadow-md shadow-purple-600/20 transition">
+      className="flex items-center gap-1.5 px-4 py-2 border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-60 text-gray-600 text-xs font-medium rounded-lg transition">
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />} Load Demo (8 Flats)
     </button>
   );
@@ -221,82 +221,89 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
 
   // ── Overview ──────────────────────────────────────────────────────────
   if (section === "Overview") {
-    const cards = [
-      { label: "Total Flats", value: totals.flats, sub: `${totals.available} available`, icon: Building2, grad: "from-amber-400 to-orange-500", bar: "bg-amber-400", pct: totals.flats ? (totals.available/totals.flats)*100 : 0 },
-      { label: "Booked / Sold", value: `${totals.booked} / ${totals.sold}`, sub: `${totals.handedOver} handed over`, icon: CheckCircle2, grad: "from-blue-500 to-indigo-600", bar: "bg-blue-500", pct: totals.flats ? ((totals.booked+totals.sold)/totals.flats)*100 : 0 },
-      { label: "Customers", value: totals.customers, sub: `${totals.materials} material choices (${totals.materialsPending} pending)`, icon: Users, grad: "from-violet-500 to-purple-600", bar: "bg-violet-500", pct: totals.materials ? ((totals.materials-totals.materialsPending)/totals.materials)*100 : 100 },
-      { label: "Sales Value", value: formatCurrency(totals.salesValue), sub: `Paid ${formatCurrency(totals.paid)}`, icon: Wallet, grad: "from-emerald-400 to-teal-600", bar: "bg-emerald-500", pct: totals.salesValue ? (totals.paid/totals.salesValue)*100 : 0 },
-      { label: "Total Due", value: formatCurrency(totals.due), sub: totals.overdueCount ? `${totals.overdueCount} installments overdue · ${formatCurrency(totals.overdueAmount)}` : "No overdue installments", icon: HandCoins, grad: "from-rose-500 to-red-600", bar: "bg-rose-500", pct: totals.salesValue ? (totals.due/totals.salesValue)*100 : 0 },
+    const distribution = [
+      { label: "Available", count: totals.available, color: "#37ac4e" },
+      { label: "Booked", count: totals.booked, color: "#83c7ec" },
+      { label: "Sold", count: totals.sold, color: "#1b87c7" },
+      { label: "Handed over", count: totals.handedOver, color: "#123e58" },
     ];
+    const other = totals.flats - distribution.reduce((sum, item) => sum + item.count, 0);
+    if (other > 0) distribution.push({ label: "Other", count: other, color: "#cbd5e1" });
     const overdue = installments.filter((r) => r.overdue).slice(0, 8);
     const upcoming = installments.filter((r) => !r.overdue && r.remaining > 0).slice(0, 8);
     const collectPct = totals.salesValue ? Math.min(100, Math.round((totals.paid/totals.salesValue)*100)) : 0;
     const seg = (n:number)=> totals.flats ? `${(n/totals.flats)*100}%` : "0%";
     return (
       <div className="space-y-5">
-        {header}{banner}
+        {banner}
         <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
-        {/* HERO SUMMARY */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#16294d] to-indigo-900 text-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.45)]">
-          <div className="absolute -top-24 -right-16 w-72 h-72 rounded-full bg-amber-400/20 blur-3xl" />
-          <div className="absolute -bottom-32 left-1/3 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl" />
-          <div className="relative p-6 lg:p-8 grid lg:grid-cols-[1.4fr_1fr] gap-8">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">Project Overview</p>
-              <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight mt-2">{hub?.project?.name || "Project"}</h2>
-              <p className="text-sm text-slate-300 mt-1">{totals.flats} flats · {totals.customers} customers · {totals.sold} sold · {totals.booked} booked · {totals.available} available</p>
-              <div className="mt-6">
-                <div className="flex justify-between text-xs font-semibold"><span className="text-slate-300">Flat status</span><span>{totals.sold+totals.booked}/{totals.flats} taken</span></div>
-                <div className="mt-2 h-3 rounded-full bg-white/10 overflow-hidden flex">
-                  <div className="bg-blue-400 h-full" style={{width:seg(totals.sold)}} />
-                  <div className="bg-amber-400 h-full" style={{width:seg(totals.booked)}} />
-                  <div className="bg-emerald-400 h-full" style={{width:seg(totals.available)}} />
-                </div>
-                <div className="flex gap-4 mt-2 text-[11px] text-slate-300"><span>● Sold {totals.sold}</span><span>● Booked {totals.booked}</span><span>● Available {totals.available}</span></div>
-              </div>
-              <div className="grid grid-cols-3 gap-3 mt-6">
-                {[["Sales Value",formatCurrency(totals.salesValue)],["Collected",formatCurrency(totals.paid)],["Total Due",formatCurrency(totals.due)]].map(([l,v])=>(
-                  <div key={l} className="rounded-2xl bg-white/[0.07] border border-white/10 backdrop-blur px-4 py-3"><p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{l}</p><p className="font-extrabold tabular-nums mt-1 text-sm lg:text-base">{v}</p></div>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center justify-center">
-              <div className="relative w-44 h-44">
-                <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="11"/><circle cx="60" cy="60" r="52" fill="none" stroke="url(#g1)" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${collectPct*3.267} 326.7`}/><defs><linearGradient id="g1"><stop offset="0%" stopColor="#f59e0b"/><stop offset="100%" stopColor="#34d399"/></linearGradient></defs></svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-4xl font-extrabold">{collectPct}%</span><span className="text-[11px] uppercase tracking-widest text-slate-300 font-bold mt-1">Collected</span><span className="text-xs text-slate-400 mt-1">{formatCurrency(totals.paid)}</span></div>
-              </div>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold tracking-tight text-brand-ink">Project overview</h2>
+          <button onClick={load} className="flex items-center gap-2 text-sm font-medium text-brand-action cursor-pointer">
+            <RefreshCw size={15} /> Refresh
+          </button>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {cards.map((c) => (
-            <div key={c.label} className="group relative overflow-hidden rounded-3xl bg-white border border-slate-200/80 p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] hover:shadow-[0_18px_40px_rgba(15,23,42,0.12)] hover:-translate-y-1 transition-all duration-300">
-              <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${c.grad}`} />
-              <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${c.grad} text-white shadow-lg flex items-center justify-center mb-4 group-hover:scale-110 transition`}><c.icon className="w-5 h-5" /></div>
-              <p className="text-[22px] leading-tight font-extrabold tracking-tight text-slate-900 tabular-nums">{c.value}</p>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mt-1">{c.label}</p>
-              <p className="text-[11px] text-slate-400 mt-1 min-h-4">{c.sub}</p>
-              <div className="mt-3 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className={`h-full rounded-full ${c.bar}`} style={{width:`${Math.min(100,Math.max(0,c.pct))}%`}}/></div>
+        <div className="grid gap-4 md:grid-cols-2 text-sm text-brand-ink tabular-nums">
+          <section className="rounded-2xl border border-gray-200 bg-white p-5">
+            <button className="flex w-full items-center justify-between font-semibold cursor-pointer" onClick={() => onNavigate("Flats")}>
+              Flat availability <ArrowUpRight size={17} />
+            </button>
+            <div className="my-4 text-3xl font-semibold">{totals.flats} <span className="text-sm font-normal text-gray-500">total flats</span></div>
+            <div className="flex h-3 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+              {distribution.map(item => <div key={item.label} style={{ width: seg(item.count), background: item.color }} />)}
             </div>
+            <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3">
+              {distribution.map(item => (
+                <div key={item.label} className="flex flex-wrap items-center justify-between gap-1">
+                  <dt className="flex items-center gap-2 text-xs"><i className="size-2 rounded-full" style={{ background: item.color }} />{item.label}</dt>
+                  <dd className="font-semibold">{item.count}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="rounded-2xl bg-brand-ink p-5 text-white [overflow-wrap:anywhere]">
+            <button className="flex w-full items-center justify-between font-semibold cursor-pointer" onClick={() => onNavigate("Installments")}>
+              Sales &amp; collections <ArrowUpRight size={17} />
+            </button>
+            <div className="my-4 text-2xl font-semibold leading-9">{formatCurrency(totals.salesValue)}</div>
+            <div className="h-3 overflow-hidden rounded-full bg-white/15">
+              <div className="h-full bg-brand-green" style={{ width: collectPct + "%" }} />
+            </div>
+            <div className="mt-5 flex flex-wrap justify-between gap-3">
+              <div><p className="mb-1 text-xs text-blue-100">Collected ({collectPct}%)</p><b>{formatCurrency(totals.paid)}</b></div>
+              <div><p className="mb-1 text-xs text-blue-100">Outstanding</p><b>{formatCurrency(totals.due)}</b></div>
+            </div>
+          </section>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            { title: "Customers", section: "Customers", value: totals.customers },
+            { title: "Material choices", section: "Materials", value: `${totals.materials} (${totals.materialsPending} pending)` },
+            { title: "Overdue installments", section: "Installments", value: `${totals.overdueCount} / ${formatCurrency(totals.overdueAmount)}` },
+          ].map(item => (
+            <button key={item.title} onClick={() => onNavigate(item.section)}
+              className="cursor-pointer rounded-xl border border-gray-200 bg-white p-4 text-left hover:border-brand-blue">
+              <span className="flex justify-between text-xs text-gray-600">{item.title}<ArrowUpRight size={15} /></span>
+              <strong className="mt-2 block text-base font-semibold [overflow-wrap:anywhere]">{item.value}</strong>
+            </button>
           ))}
         </div>
-        {units.length === 0 && (
-          <Card><CardContent className="py-8 text-center">
-            <p className="text-sm text-gray-500 mb-3">This project has no flats yet. Start with the demo, or add a flat from the Flats tab.</p>
-            <div className="flex justify-center">{demoBtn}</div>
-          </CardContent></Card>
+        {!totals.flats && !hubError && (
+          <button onClick={() => { setShowFlatForm(true); onNavigate("Flats"); }} className="flex cursor-pointer items-center gap-2 rounded-lg bg-brand-action px-4 py-2 text-sm text-white">
+            <Plus size={16} /> Add first flat
+          </button>
         )}
         {(overdue.length > 0 || upcoming.length > 0) && (
           <div className="grid lg:grid-cols-2 gap-5">
             {[{ title: "Overdue Installments", rows: overdue, red: true, icon: AlertTriangle }, { title: "Upcoming Installments", rows: upcoming, red: false, icon: CalendarClock }].map((g) => (
-              <div key={g.title} className="overflow-hidden rounded-3xl bg-white border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
-                <div className={`flex items-center justify-between px-6 py-4 bg-gradient-to-r ${g.red?"from-rose-600 to-red-500":"from-slate-800 to-indigo-700"} text-white`}>
+              <div key={g.title} className="overflow-hidden rounded-xl bg-white border border-gray-200">
+                <div className={`flex items-center justify-between px-6 py-4 border-b border-gray-100 ${g.red?"text-red-700":"text-brand-ink"}`}>
                   <div className="flex items-center gap-2.5 font-bold"><g.icon className="w-5 h-5"/><span>{g.title}</span></div>
                   <span className="text-xs font-bold bg-white/20 rounded-full px-2.5 py-1">{g.rows.length} shown</span>
                 </div>
                 <div>
                   {g.rows.length ? g.rows.map((r: any, i: number) => (
-                    <div key={r.id || i} className="flex items-center gap-3 px-5 py-3.5 border-b border-slate-100 last:border-0 hover:bg-amber-50/60 transition">
+                    <div key={r.id || i} className="flex flex-wrap items-center gap-3 px-5 py-3.5 border-b border-slate-100 last:border-0 hover:bg-amber-50/60 transition">
                       <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-extrabold text-sm ${g.red?"bg-rose-100 text-rose-700":"bg-indigo-100 text-indigo-700"}`}>{(r.customerName||"?").charAt(0)}</div>
                       <div className="flex-1 min-w-0">
                         {r.unitId ? <button onClick={() => setSelectedFlat(r.unitId)} className="font-bold text-slate-800 hover:text-amber-600">{r.unitNo ? `Flat ${r.unitNo}` : "Flat detail"}</button> : <span className="font-bold">{r.unitNo ? `Flat ${r.unitNo}` : "—"}</span>}
@@ -312,7 +319,7 @@ export default function ProjectHub({ projectId, section }: { projectId: string; 
           </div>
         )}
         {/* Existing Team & Flats content stays accessible inside Overview */}
-        <ProjectOverview projectId={projectId} />
+        <ProjectOverview projectId={projectId} compact />
       </div>
     );
   }

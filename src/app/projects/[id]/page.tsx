@@ -24,6 +24,7 @@ import {
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import {
   PROJECT_PHASES,
+  PROJECT_STATUS_LABELS,
   getSubcategoriesForPhase,
   normalizePhaseName,
   getSubcategoryProfile,
@@ -126,25 +127,21 @@ function projectAccountOptionLabel(account: { code: string; name: string; type: 
 }
 
 // ─────────────────────── Countdown ───────────────────────────────────────────
-function Countdown({ endDate }: { endDate: string }) {
-  const [t, setT] = useState({ d: 0, h: 0, m: 0, s: 0 });
+function Deadline({ endDate }: { endDate: string }) {
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    function calc() {
-      const diff = new Date(endDate).getTime() - Date.now();
-      if (diff <= 0) { setT({ d: 0, h: 0, m: 0, s: 0 }); return; }
-      setT({ d: Math.floor(diff / 86400000), h: Math.floor((diff % 86400000) / 3600000), m: Math.floor((diff % 3600000) / 60000), s: Math.floor((diff % 60000) / 1000) });
-    }
-    calc(); const id = setInterval(calc, 1000); return () => clearInterval(id);
-  }, [endDate]);
-  const isPast = new Date(endDate) < new Date();
-  return (
-    <span className={cn("font-semibold text-sm", isPast ? "text-red-500" : "text-amber-600")}>
-      {isPast ? "Overdue by " : ""}{t.d}d : {t.h}h : {t.m}m : {t.s}s {isPast ? "" : "remaining"}
-    </span>
-  );
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const end = new Date(endDate);
+  end.setHours(23, 59, 59, 999);
+  const days = Math.ceil(Math.abs(end.getTime() - now) / 86400000);
+  const duration = `${days} ${days === 1 ? "day" : "days"}`;
+  return end.getTime() < now
+    ? <span className="text-red-700">{duration} overdue</span>
+    : <span className="text-green-700">{duration} remaining</span>;
 }
 
-// ─────────────────────── Status badge helpers ─────────────────────────────────
 const STATUS_MAP: Record<string, string> = {
   PENDING: "bg-gray-100 text-gray-600",
   IN_PROGRESS: "bg-blue-100 text-blue-700",
@@ -898,48 +895,44 @@ export default function ProjectDetailPage() {
 
   return (
     <MainLayout title={project.name} subtitle={`${project.type} · ${project.location}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <Link href="/projects" className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
-            <ArrowLeft className="w-4 h-4" /> Back
+      <section className="mb-5 rounded-xl border border-gray-200 bg-white text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-gray-100 px-4 py-4">
+          <Link href="/projects" className="flex items-center gap-2 font-semibold text-brand-action hover:underline">
+            <ArrowLeft size={16} /> All projects
           </Link>
-          <Countdown endDate={project.endDate} />
+          <span className={cn("rounded-full px-3 py-1 text-xs font-semibold", STATUS_MAP[project.status] ?? "bg-blue-50 text-blue-700")}>
+            {PROJECT_STATUS_LABELS[project.status.toLowerCase()] ?? project.status}
+          </span>
+          <span className="break-words text-gray-600">Manager &middot; {project.manager}</span>
+          <span className="sm:ml-auto text-gray-600">{formatDate(project.startDate)} &ndash; {formatDate(project.endDate)}</span>
+          {!["COMPLETED", "CANCELLED"].includes(project.status) && <Deadline endDate={project.endDate} />}
         </div>
-        <span className={cn("px-3 py-1 rounded-full text-xs font-bold", STATUS_MAP[project.status] ?? "bg-gray-100 text-gray-600")}>
-          {project.status}
-        </span>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-5 overflow-x-auto">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)}
-            className={cn("px-5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
-              tab === t ? "border-b-2 border-amber-500 text-amber-600" : "text-gray-500 hover:text-gray-700"
-            )}>
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {tab !== "Overview" && (
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#16294d] to-indigo-900 text-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.45)] px-6 py-5 mb-5">
-          <div className="absolute -top-20 -right-10 w-64 h-64 rounded-full bg-amber-400/20 blur-3xl" />
-          <div className="relative flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">{project.name}</p>
-            <h2 className="text-2xl font-extrabold tracking-tight mt-1">{tab}</h2></div>
-            <span className="text-xs font-bold bg-white/10 border border-white/15 rounded-full px-3 py-1.5">{project.type} · {project.location}</span>
-          </div>
-        </div>
-      )}
-      {/* ══ DASHBOARD ══════════════════════════════════════════════════════════ */}
-      {HUB_TABS.includes(tab) && <ProjectHub projectId={project.id} section={tab} />}
+        <nav aria-label="Project sections" className="flex flex-wrap items-center gap-1 p-2">
+          {HUB_TABS.map(name => (
+            <button key={name} onClick={() => setTab(name)} aria-pressed={tab === name}
+              className="hidden md:block cursor-pointer rounded-lg px-3 py-2 font-medium hover:bg-blue-50 aria-pressed:bg-brand-action aria-pressed:text-white">
+              {name}
+            </button>
+          ))}
+          <select aria-label="More sections" value={HUB_TABS.includes(tab) ? "" : tab}
+            onChange={event => setTab(event.target.value)}
+            className="ml-auto hidden cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-2 font-medium text-brand-action md:block">
+            <option value="" disabled>More sections</option>
+            {TABS.slice(HUB_TABS.length).map(name => <option key={name}>{name}</option>)}
+          </select>
+          <select aria-label="Project section" value={tab} onChange={event => setTab(event.target.value)}
+            className="w-full cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-2 font-medium text-brand-action md:hidden">
+            <optgroup label="Property">{HUB_TABS.map(name => <option key={name}>{name}</option>)}</optgroup>
+            <optgroup label="Project &amp; accounts">{TABS.slice(HUB_TABS.length).map(name => <option key={name}>{name}</option>)}</optgroup>
+          </select>
+        </nav>
+      </section>
+      {HUB_TABS.includes(tab) && <ProjectHub projectId={project.id} section={tab} onNavigate={setTab} />}
       {tab === "Team & Flats" && <ProjectOverview projectId={project.id} />}
       {tab === "Dashboard" && (
         <div className="space-y-5">
           {/* Quick Action bar for project account entries */}
-          <div className="flex items-center justify-between bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border border-amber-200 rounded-xl p-3 px-4 shadow-sm">
+          <div className="flex flex-wrap gap-3 items-center justify-between bg-white border border-gray-200 rounded-xl p-3 px-4 shadow-sm">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
                 <Receipt className="w-4 h-4" />
@@ -949,7 +942,7 @@ export default function ProjectDetailPage() {
                 <span className="text-[11px] text-gray-500">Record received payments and expenses directly for {project.name}</span>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => { setReceiptForm(emptyReceipt); setShowReceiptForm(true); }}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg shadow transition-all"
@@ -984,7 +977,7 @@ export default function ProjectDetailPage() {
           </div>
 
           {/* Metric cards */}
-          <div className="grid grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-4">
             {[
               { label: "Budget", value: budget, cls: "bg-gray-50 border-gray-200 text-gray-700", onClick: undefined },
               { label: "Cost / Expense", value: totalExpense, cls: "bg-purple-50 border-purple-200 text-purple-700 cursor-pointer hover:border-purple-400 transition-all", onClick: () => setTab("Expenses") },
@@ -997,14 +990,14 @@ export default function ProjectDetailPage() {
                   <p className="text-xs opacity-60 font-medium">{m.label}</p>
                   {m.onClick && <span className="text-[10px] text-purple-600 bg-purple-100 px-1.5 py-0.5 rounded font-bold">View</span>}
                 </div>
-                <p className="text-xl font-bold mt-1">{m.value.toLocaleString()}</p>
+                <p className="text-lg break-all font-bold mt-1">{m.value.toLocaleString()}</p>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
             {/* Charts (left 2/3) */}
-            <div className="col-span-2 space-y-4">
+            <div className="min-w-0 xl:col-span-2 space-y-4">
               {/* Working Progress */}
               <div className="bg-white rounded-xl border border-gray-100 p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-3">
