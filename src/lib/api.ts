@@ -376,3 +376,11 @@ export const directoriesApi = {
   deleteParty: (id: string) => api.delete(`/api/directories/project-parties/${id}`),
   getProjectOverview: (projectId: string) => api.get(`/api/directories/project-overview/${projectId}`, { params: { _t: Date.now() } }),
 };
+
+// ── Developer Agreement / Project-wise Land Owner Info (2026-12-26) ──
+export const developerAgreementsApi = {
+  getAll: (params?: Record<string, string>) => api.get("/api/developer-agreements", { params: { ...params, _t: Date.now() } }),
+  create: (data: unknown) => api.post("/api/developer-agreements", data),
+  update: (id: string, data: unknown) => api.put(`/api/developer-agreements/${id}`, data),
+  delete: (id: string) => api.delete(`/api/developer-agreements/${id}`),
+};
