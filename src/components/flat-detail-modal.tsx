@@ -85,30 +85,30 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
   const status = String(data?.effectiveStatus || data?.status || "").toUpperCase();
 
   const stat = (label: string, value: React.ReactNode, tone = "text-gray-900") => (
-    <div className="bg-gray-50 rounded-xl px-3 py-2.5">
+    <div className="bg-gradient-to-b from-white to-gray-50 rounded-2xl px-4 py-3 ring-1 ring-gray-200/80 shadow-[0_8px_24px_-18px_rgba(11,31,58,0.5)]">
       <p className={`text-sm font-bold ${tone}`}>{value}</p>
       <p className="text-[11px] text-gray-500">{label}</p>
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-3 py-6 overflow-y-auto" onClick={onClose} role="dialog" aria-modal="true" aria-label="Flat details">
-      <div className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start justify-between border-b border-gray-100 px-5 py-4">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-[#081830]/60 backdrop-blur-sm px-3 py-6 overflow-y-auto" onClick={onClose} role="dialog" aria-modal="true" aria-label="Flat details">
+      <div className="w-full max-w-3xl bg-white rounded-[24px] shadow-[0_40px_90px_-32px_rgba(8,24,48,0.65)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between bg-gradient-to-r from-[#0b1f3a] to-[#1d3a5f] px-6 py-5">
           <div>
-            <h3 className="text-lg font-bold text-gray-900">
+            <h3 className="text-xl font-extrabold tracking-tight text-white">
               {data ? `${data.type || "Flat"} ${data.unitNo || ""}` : "Flat Details"}
               {status && <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-semibold align-middle ${statusCls(status)}`}>{status.replace("_", " ")}</span>}
             </h3>
-            {data && <p className="text-sm text-gray-500">{data.project?.name || ""}{data.floor ? ` · Floor ${data.floor}` : ""}{data.size ? ` · ${data.size} ${data.sizeUnit || ""}` : ""}{data.facing ? ` · ${data.facing}` : ""}{data.block?.name ? ` · Block ${data.block.name}` : ""}{data.road?.name ? ` · Road ${data.road.name}` : ""}</p>}
+            {data && <p className="text-sm text-slate-300 mt-1">{data.project?.name || ""}{data.floor ? ` · Floor ${data.floor}` : ""}{data.size ? ` · ${data.size} ${data.sizeUnit || ""}` : ""}{data.facing ? ` · ${data.facing}` : ""}{data.block?.name ? ` · Block ${data.block.name}` : ""}{data.road?.name ? ` · Road ${data.road.name}` : ""}</p>}
           </div>
           <div className="flex items-center gap-2">
-            {data && <Link href={`/real-estate/units/${unitId}`} className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 hover:underline"><ExternalLink className="w-3.5 h-3.5" /> Full Page</Link>}
-            <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+            {data && <Link href={`/real-estate/units/${unitId}`} className="inline-flex items-center gap-1 text-xs font-bold text-amber-300 hover:text-amber-200"><ExternalLink className="w-3.5 h-3.5" /> Full Page</Link>}
+            <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"><X className="w-5 h-5" /></button>
           </div>
         </div>
 
-        <div className="px-5 py-4 space-y-5 text-sm max-h-[calc(100vh-140px)] overflow-y-auto">
+        <div className="px-6 py-6 space-y-6 text-sm max-h-[calc(100vh-140px)] overflow-y-auto">
           {loading && <div className="flex justify-center py-14"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>}
           {!loading && error && <p className="text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
           {!loading && data && (

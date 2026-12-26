@@ -330,18 +330,18 @@ function SidebarItem({ item, level = 0, activeHref }: SidebarItemProps) {
           onClick={() => setOpen(!open)}
           style={indentStyle}
           className={cn(
-            "w-full min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
+            "w-full min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all",
             activeBranch
-              ? "text-amber-700 hover:bg-gray-100 hover:text-amber-800"
-              : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
+              ? "text-amber-200 hover:bg-white/10 hover:text-amber-100"
+              : "text-slate-300 hover:bg-white/10 hover:text-white",
           )}
         >
-          <item.icon className={cn("w-4 h-4 flex-shrink-0", activeBranch && "text-amber-600")} />
+          <item.icon className={cn("w-4 h-4 flex-shrink-0", activeBranch && "text-amber-300")} />
           <span className="min-w-0 flex-1 truncate text-left" title={item.label}>{item.label}</span>
           {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
         </button>
         {open && (
-          <div className="mt-0.5 ml-2 border-l border-gray-200 pl-2">
+          <div className="mt-0.5 ml-2 border-l border-white/10 pl-2">
             {item.children.map((child) => (
               <SidebarItem key={child.href ?? child.label} item={child} level={level + 1} activeHref={activeHref} />
             ))}
@@ -357,11 +357,11 @@ function SidebarItem({ item, level = 0, activeHref }: SidebarItemProps) {
       aria-current={isActive ? "page" : undefined}
       style={indentStyle}
       className={cn(
-        "group flex min-w-0 items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all",
+        "group flex min-w-0 items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all",
         level === 0
-          ? "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-          : "text-gray-600 hover:bg-gray-100 hover:text-gray-900",
-        isActive && "bg-amber-500 text-white shadow-sm hover:bg-amber-500 hover:text-white"
+          ? "text-slate-200 hover:bg-white/10 hover:text-white"
+          : "text-slate-300 hover:bg-white/10 hover:text-white",
+        isActive && "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-[0_10px_24px_-10px_rgba(185,143,46,0.9)] hover:text-white"
       )}
     >
       <item.icon className={cn("w-4 h-4 flex-shrink-0", isActive && "text-white")} />
@@ -376,34 +376,34 @@ export function Sidebar() {
   const pathname = usePathname();
   const activeHref = bestActiveHref(pathname);
   return (
-    <aside className="fixed inset-y-0 left-0 w-80 bg-white border-r border-gray-200 flex flex-col z-30">
+    <aside className="fixed inset-y-0 left-0 w-80 bg-gradient-to-b from-[#0b1f3a] via-[#0e2748] to-[#081830] border-r border-white/10 shadow-[24px_0_60px_-40px_rgba(11,31,58,0.9)] flex flex-col z-30">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-6 py-5 border-b border-gray-200">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center flex-shrink-0">
+      <div className="flex items-center gap-3 px-6 py-6 border-b border-white/10">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-600 shadow-[0_12px_28px_-10px_rgba(185,143,46,0.9)] ring-1 ring-white/30 flex items-center justify-center flex-shrink-0">
           <Building2 className="w-5 h-5 text-white" />
         </div>
         <div>
-          <p className="font-bold text-gray-900 text-sm leading-tight">{APP_NAME}</p>
-          <p className="text-xs text-gray-400 leading-tight">Property Management</p>
+          <p className="font-extrabold tracking-tight text-white text-[15px] leading-tight">{APP_NAME}</p>
+          <p className="text-[11px] uppercase tracking-[0.14em] text-amber-200/80 leading-tight mt-1">Property Management</p>
         </div>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-1">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 space-y-1 [scrollbar-color:rgba(255,255,255,0.25)_transparent]">
         {navItems.map((item) => (
           <SidebarItem key={item.href ?? item.label} item={item} activeHref={activeHref} />
         ))}
       </nav>
 
       {/* Footer */}
-      <div className="px-4 py-4 border-t border-gray-200">
+      <div className="px-4 py-5 border-t border-white/10 bg-white/[0.03]">
         <div className="flex items-center gap-3 px-2">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center flex-shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 ring-2 ring-white/20 flex items-center justify-center flex-shrink-0">
             <span className="text-white text-xs font-bold">{user ? user.name.split(" ").map((n) => n[0]).join("").substring(0, 2).toUpperCase() : "—"}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-800 truncate">{user?.name ?? "—"}</p>
-            <p className="text-xs text-gray-400 truncate">{user?.email ?? ""}</p>
+            <p className="text-sm font-semibold text-white truncate">{user?.name ?? "—"}</p>
+            <p className="text-xs text-slate-400 truncate">{user?.email ?? ""}</p>
           </div>
         </div>
       </div>
