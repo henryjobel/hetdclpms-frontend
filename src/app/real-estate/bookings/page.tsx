@@ -17,6 +17,7 @@ interface Booking {
   unitId?: string;
   customerName: string;
   customerPhone?: string;
+  customerAddress?: string;
   customerEmail?: string;
   bookingDate: string;
   bookingAmount: number;
@@ -27,7 +28,7 @@ interface Booking {
 }
 
 const defaultForm = {
-  projectId: "", unitId: "", customerName: "", customerPhone: "", customerEmail: "", bookingDate: "", bookingAmount: "", remarks: "",
+  projectId: "", unitId: "", customerName: "", customerPhone: "", customerAddress: "", customerEmail: "", bookingDate: "", bookingAmount: "", remarks: "",
 };
 
 export default function RealEstateBookingsPage() {
@@ -66,6 +67,7 @@ export default function RealEstateBookingsPage() {
       unitId: booking.unitId || "",
       customerName: booking.customerName || "",
       customerPhone: booking.customerPhone || "",
+      customerAddress: booking.customerAddress || "",
       customerEmail: booking.customerEmail || "",
       bookingDate: booking.bookingDate ? new Date(booking.bookingDate).toISOString().slice(0, 10) : "",
       bookingAmount: String(booking.bookingAmount || ""),
@@ -178,8 +180,12 @@ export default function RealEstateBookingsPage() {
                   <input required value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Phone</label>
-                  <input value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Phone *</label>
+                  <input required type="tel" maxLength={50} value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Buyer Address *</label>
+                  <input required maxLength={500} value={form.customerAddress} onChange={(e) => setForm({ ...form, customerAddress: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Booking Date</label>

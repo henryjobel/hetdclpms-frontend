@@ -253,7 +253,7 @@ export default function RealEstateUnitsPage() {
           </div>
         </div>
       )}
-    <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+    <FlatDetailModal unitId={selectedFlat} onChanged={fetchUnits} onClose={() => setSelectedFlat(null)} />
     </MainLayout>
   );
 }

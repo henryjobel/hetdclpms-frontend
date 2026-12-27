@@ -11,6 +11,8 @@ import { Plus, Loader2, X, Trash2, Pencil, CalendarPlus } from "lucide-react";
 interface BookingOption {
   id: string;
   bookingNo: string;
+  customerPhone?: string;
+  customerAddress?: string;
   customerName: string;
   status?: string;
   project: { id?: string; name: string };
@@ -118,6 +120,8 @@ export default function RealEstateSalesPage() {
       projectId: booking?.projectId || booking?.project?.id || prev.projectId,
       unitId: booking?.unitId || booking?.unit?.id || prev.unitId,
       customerName: booking?.customerName || prev.customerName,
+      customerPhone: booking ? booking.customerPhone || "" : prev.customerPhone,
+      customerAddress: booking ? booking.customerAddress || "" : prev.customerAddress,
     }));
   }
 
@@ -253,6 +257,10 @@ export default function RealEstateSalesPage() {
                   <input required value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Phone *</label>
+                  <input required type="tel" maxLength={50} value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Sale Date</label>
                   <input type="date" value={form.saleDate} onChange={(e) => setForm({ ...form, saleDate: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
@@ -277,8 +285,8 @@ export default function RealEstateSalesPage() {
                   <input type="number" min="0" value={form.installmentAmount} onChange={(e) => setForm({ ...form, installmentAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Buyer Address</label>
-                  <input value={form.customerAddress} onChange={(e) => setForm({ ...form, customerAddress: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Buyer Address *</label>
+                  <input required maxLength={500} value={form.customerAddress} onChange={(e) => setForm({ ...form, customerAddress: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
               </div>
               <div className="flex justify-end gap-3 pt-2">

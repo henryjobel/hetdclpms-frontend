@@ -104,7 +104,7 @@ export default function ProjectOverview({ projectId, compact = false }: { projec
         </div>
       </div>
 
-      <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+      <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
       <div className="overflow-hidden rounded-xl bg-white border border-gray-200">
         {sectionHead(`Flats (${ov.totals.flatsTotal}) & Buyers`,"Price, sale, down payment and installments — click a flat row for full details")}
         <div className="px-6 pb-6"><div className="overflow-x-auto rounded-2xl border border-slate-100"><table className="w-full text-sm min-w-[980px]"><thead><tr className="bg-slate-900 text-left text-[11px] uppercase tracking-wider text-slate-300"><th className="px-4 py-3">Flat</th><th className="px-4 py-3">List Price</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Buyer</th><th className="px-4 py-3">Phone</th><th className="px-4 py-3">Sell Price</th><th className="px-4 py-3">Down Payment</th><th className="px-4 py-3">Paid</th><th className="px-4 py-3">Due</th><th className="px-4 py-3">Installment</th></tr></thead>

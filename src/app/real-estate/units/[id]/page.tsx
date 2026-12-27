@@ -1,6 +1,7 @@
 "use client";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { PaymentHistory } from "@/components/payment-history";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import MaterialChoices from "@/components/material-choices";
@@ -59,13 +60,13 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
     catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
     finally { setBusy(false); }
   }
-  async function collect(amount: number) {
+  async function collect(amount: number, scheduleId?: string) {
     if (!data?.sale) { showToast("This flat has no sale, so no payment can be collected", "error"); return; }
     if (!(amount > 0)) { showToast("Please enter a collect amount greater than 0", "error"); return; }
     const due = Number(data.paymentSummary?.due ?? data.sale.dueAmount ?? 0);
     if (due > 0 && amount > due) { showToast(`You cannot collect more than the due amount of ${formatCurrency(due)}`, "error"); return; }
     setBusy(true);
-    try { await realEstateApi.collectSale(data.sale.id, { amount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
+    try { await realEstateApi.collectSale(data.sale.id, { amount, scheduleId, expectedPaidAmount: data.sale.paidAmount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
     catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
     finally { setBusy(false); }
   }
@@ -147,14 +148,14 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
           {schedule.length ? (
             <table className="w-full text-sm"><thead><tr className="text-left text-gray-500 border-b">
               <th className="p-3">#</th><th className="p-3">Due Date</th><th className="p-3">Amount</th><th className="p-3">Paid</th>
-              <th className="p-3">Remaining</th><th className="p-3">Status</th><th className="p-3">Paid Date</th><th className="p-3"></th></tr></thead>
+              <th className="p-3">Remaining</th><th className="p-3">Status</th><th className="p-3">Payment history</th><th className="p-3"></th></tr></thead>
               <tbody>{schedule.map((r: any, i: number) => (
                 <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
                   <td className="p-3">{i + 1}</td><td className="p-3">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
                   <td className="p-3">{formatCurrency(r.amount)}</td><td className="p-3">{formatCurrency(r.paidAmount)}</td>
                   <td className="p-3">{formatCurrency(r.remaining)}</td>
-                  <td className="p-3 capitalize">{r.overdue ? "overdue" : r.status}</td><td className="p-3">{fmtDate(r.paidDate)}</td>
-                  <td className="p-3">{r.remaining > 0 && <button disabled={busy} onClick={() => collect(r.remaining)}
+                  <td className="p-3 capitalize">{r.overdue ? "overdue" : r.status}</td><td className="p-3"><PaymentHistory row={r} /></td>
+                  <td className="p-3">{r.remaining > 0 && <button disabled={busy} onClick={() => collect(r.remaining, r.id)}
                     className="px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs">Collect</button>}</td>
                 </tr>))}</tbody></table>
           ) : <p className="p-6 text-sm text-gray-500">No installment schedule. Enter an installment count at sale time and the schedule will be created automatically.</p>}

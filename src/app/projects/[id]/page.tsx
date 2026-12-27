@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import navigation from "./navigation.module.css";
 import { MainLayout } from "@/components/layout/main-layout";
 import ProjectOverview from "@/components/project-overview";
 import ProjectHub, { HUB_TABS } from "@/components/project-hub";
@@ -20,6 +21,9 @@ import {
   DollarSign, Receipt, CheckCircle,
   FolderTree, Layers, ChevronDown, ChevronRight,
   ArrowDownLeft, ArrowUpRight, BookOpen,
+  PanelsTopLeft, ChartNoAxesCombined, FileText, ListChecks,
+  Building2, LandPlot, ContactRound, UsersRound,
+  ClipboardList, Columns2, Package, FilePenLine, CalendarDays, UserRound,
 } from "lucide-react";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import {
@@ -156,7 +160,24 @@ const PRIORITY_MAP: Record<string, string> = {
   HIGH: "bg-red-100 text-red-700",
 };
 
-const TABS = [...HUB_TABS, "Team & Flats", "Dashboard", "BOQ", "Task", "Expenses", "Account Book", "Users", "Details", "Flat/Land", "BOQ Comparison", "Quotation"];
+const PROJECT_SECTIONS = [
+  {
+    title: "Project",
+    links: [["Overview", PanelsTopLeft], ["Dashboard", ChartNoAxesCombined], ["Details", FileText], ["Task", ListChecks]],
+  },
+  {
+    title: "Property & people",
+    links: [["Flats", Building2], ["Flat/Land", LandPlot], ["Team & Flats", UsersRound], ["Users", UserRound]],
+  },
+  {
+    title: "Planning & costs",
+    links: [["BOQ", ClipboardList], ["BOQ Comparison", Columns2], ["Materials", Package], ["Quotation", FilePenLine]],
+  },
+  {
+    title: "Sales & accounts",
+    links: [["Customers", ContactRound], ["Installments", CalendarDays], ["Expenses", Receipt], ["Account Book", BookOpen]],
+  },
+] as const;
 
 // ─────────────────────── Input helpers ───────────────────────────────────────
 function Inp(props: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
@@ -895,36 +916,27 @@ export default function ProjectDetailPage() {
 
   return (
     <MainLayout title={project.name} subtitle={`${project.type} · ${project.location}`}>
-      <section className="mb-5 rounded-xl border border-gray-200 bg-white text-sm">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-gray-100 px-4 py-4">
-          <Link href="/projects" className="flex items-center gap-2 font-semibold text-brand-action hover:underline">
-            <ArrowLeft size={16} /> All projects
-          </Link>
-          <span className={cn("rounded-full px-3 py-1 text-xs font-semibold", STATUS_MAP[project.status] ?? "bg-blue-50 text-blue-700")}>
+      <section className={navigation.panel}>
+        <div className={navigation.info}>
+          <Link href="/projects"><ArrowLeft size={16} /> All projects</Link>
+          <span className={cn(navigation.status, STATUS_MAP[project.status] ?? "bg-blue-50 text-blue-700")}>
             {PROJECT_STATUS_LABELS[project.status.toLowerCase()] ?? project.status}
           </span>
-          <span className="break-words text-gray-600">Manager &middot; {project.manager}</span>
-          <span className="sm:ml-auto text-gray-600">{formatDate(project.startDate)} &ndash; {formatDate(project.endDate)}</span>
+          <span><UserRound size={15} /> Manager <b>{project.manager}</b></span>
+          <span className={navigation.schedule}><CalendarDays size={15} />{formatDate(project.startDate)} &ndash; {formatDate(project.endDate)}</span>
           {!["COMPLETED", "CANCELLED"].includes(project.status) && <Deadline endDate={project.endDate} />}
         </div>
-        <nav aria-label="Project sections" className="flex flex-wrap items-center gap-1 p-2">
-          {HUB_TABS.map(name => (
-            <button key={name} onClick={() => setTab(name)} aria-pressed={tab === name}
-              className="hidden md:block cursor-pointer rounded-lg px-3 py-2 font-medium hover:bg-blue-50 aria-pressed:bg-brand-action aria-pressed:text-white">
-              {name}
-            </button>
+        <nav aria-label="Project sections" className={navigation.shortcuts}>
+          {PROJECT_SECTIONS.map(({ title, links }) => (
+            <div key={title} role="group" aria-label={title}>
+              {links.map(([name, Icon]) => (
+                <button key={name} type="button" onClick={() => setTab(name)} aria-pressed={tab === name}>
+                  <Icon size={21} strokeWidth={1.65} aria-hidden="true" />
+                  {name}
+                </button>
+              ))}
+            </div>
           ))}
-          <select aria-label="More sections" value={HUB_TABS.includes(tab) ? "" : tab}
-            onChange={event => setTab(event.target.value)}
-            className="ml-auto hidden cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-2 font-medium text-brand-action md:block">
-            <option value="" disabled>More sections</option>
-            {TABS.slice(HUB_TABS.length).map(name => <option key={name}>{name}</option>)}
-          </select>
-          <select aria-label="Project section" value={tab} onChange={event => setTab(event.target.value)}
-            className="w-full cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-2 font-medium text-brand-action md:hidden">
-            <optgroup label="Property">{HUB_TABS.map(name => <option key={name}>{name}</option>)}</optgroup>
-            <optgroup label="Project &amp; accounts">{TABS.slice(HUB_TABS.length).map(name => <option key={name}>{name}</option>)}</optgroup>
-          </select>
         </nav>
       </section>
       {HUB_TABS.includes(tab) && <ProjectHub projectId={project.id} section={tab} onNavigate={setTab} />}

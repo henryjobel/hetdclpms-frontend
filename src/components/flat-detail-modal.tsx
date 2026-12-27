@@ -1,27 +1,45 @@
 "use client";
 import { useEffect, useState } from "react";
+import { PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
 import Link from "next/link";
 import { realEstateApi } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
-import { Loader2, Phone, X, ExternalLink } from "lucide-react";
+import { showToast } from "@/lib/feedback";
+import { Loader2, Phone, X, ExternalLink, Pencil, Plus } from "lucide-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 // Flat/Land click popup: full details A-Z — buyer, down payment,
 // installment count, amount paid, amount due, full schedule.
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const arr = (v: any): any[] => (Array.isArray(v) ? v : []);
-const fmtDate = (d: any) => (d ? new Date(d).toLocaleDateString("en-GB") : "—");
+const fmtDate = (d: any) => (d ? new Date(d).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" }) : "—");
 const statusCls = (s: string) =>
   s === "AVAILABLE" ? "bg-green-50 text-green-700" : s === "BOOKED" ? "bg-amber-50 text-amber-700"
   : s === "HANDED_OVER" ? "bg-purple-50 text-purple-700" : s === "HOLD" ? "bg-gray-100 text-gray-600" : "bg-blue-50 text-blue-700";
 
-export default function FlatDetailModal({ unitId, onClose }: { unitId: string | null; onClose: () => void }) {
+interface FlatDetailProps {
+  unitId: string | null;
+  onClose: () => void;
+  onChanged?: () => void;
+}
+
+export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDetailProps) {
+  const [revision, setRevision] = useState(0);
+  const [mode, setMode] = useState<"buyer" | "payment" | null>(null);
+  const [contact, setContact] = useState({ customerName: "", customerPhone: "", customerAddress: "" });
+  const [received, setReceived] = useState("");
+  const [scheduleId, setScheduleId] = useState("");
+  const [entry, setEntry] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [data, setData] = useState<any>(null);
   const [schedule, setSchedule] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    setMode(null);
+    setSaveError("");
     if (!unitId) { setData(null); setSchedule([]); return; }
     let alive = true;
     setLoading(true); setError(""); setData(null); setSchedule([]);
@@ -46,13 +64,13 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
       } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
-  }, [unitId]);
+  }, [unitId, revision]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !saving) onClose(); };
     if (unitId) document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [unitId, onClose]);
+  }, [unitId, onClose, saving]);
 
   if (!unitId) return null;
 
@@ -84,6 +102,83 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
   const materials = arr(data?.materialChoices);
   const status = String(data?.effectiveStatus || data?.status || "").toUpperCase();
 
+  const name = buyer?.customerName || buyer?.name || "";
+  const phone = buyer?.customerPhone || buyer?.phone || "";
+  const address = buyer?.customerAddress || buyer?.address || "";
+  const buyerChanges = {
+    customerName: contact.customerName.trim(),
+    customerPhone: contact.customerPhone.trim(),
+    customerAddress: contact.customerAddress.trim(),
+  };
+  const validBuyer = Object.values(buyerChanges).every(Boolean) &&
+    (buyerChanges.customerName !== name || buyerChanges.customerPhone !== phone || buyerChanges.customerAddress !== address);
+  const amount = Number(entry);
+  const selectedRow = rows.find(row => row.id === scheduleId);
+  const limit = Math.min(due, selectedRow?.remaining ?? due);
+  const validAmount = Number.isFinite(amount) && amount > 0 && amount <= limit;
+  const advanceCount = rows.filter(hasAdvance).length;
+  const allocations = [];
+  if (mode === "payment" && validAmount) {
+    let left = amount;
+    for (const row of selectedRow ? [selectedRow] : rows) {
+      if (left <= 0) break;
+      if (row.remaining <= 0) continue;
+      const applied = Math.min(row.remaining, left);
+      allocations.push({ label: row.label || "Installment", dueDate: row.dueDate, applied });
+      left -= applied;
+    }
+    if (left > 0.005) allocations.push({ label: "Sale balance outside schedule", applied: left });
+  }
+
+  function openForm(action: "buyer" | "payment") {
+    setContact({ customerName: name, customerPhone: phone, customerAddress: address });
+    setEntry("");
+    setReceived(localDay());
+    setScheduleId("");
+    setSaveError("");
+    setMode(action);
+  }
+
+  async function saveEntry(event: React.FormEvent) {
+    event.preventDefault();
+    if (!mode || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      if (mode === "buyer") {
+        if (!validBuyer) return;
+        if (sale) await realEstateApi.updateSale(sale.id, buyerChanges);
+        else await realEstateApi.updateBooking(booking.id, buyerChanges);
+      } else {
+        if (!sale?.id || !validAmount) return;
+        await realEstateApi.collectSale(sale.id, {
+          amount, expectedPaidAmount: paid, paidDate: received, scheduleId: scheduleId || undefined,
+        });
+      }
+    } catch (err: any) {
+      setSaveError(err.response?.data?.error || (mode === "payment"
+        ? "Could not confirm payment. Reopen the flat and check the balance before retrying."
+        : "Could not save buyer details."));
+      return;
+    } finally {
+      setSaving(false);
+    }
+    showToast(mode === "buyer" ? "Buyer details updated" : "Payment recorded", "success");
+    setMode(null);
+    setRevision(value => value + 1);
+    onChanged?.();
+  }
+
+  const controls = (disabled: boolean) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <button disabled={saving || disabled} className="cursor-pointer rounded-lg bg-brand-action px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        {saving ? "Saving..." : mode === "buyer" ? "Save buyer" : "Confirm payment"}
+      </button>
+      <button type="button" disabled={saving} onClick={() => setMode(null)} className="cursor-pointer px-3 py-2">Cancel</button>
+      {saveError && <p role="alert" className="w-full text-red-700">{saveError}</p>}
+    </div>
+  );
+
   const stat = (label: string, value: React.ReactNode, tone = "text-gray-900") => (
     <div className="bg-gray-50 rounded-xl px-3 py-2.5">
       <p className={`text-sm font-bold ${tone}`}>{value}</p>
@@ -92,7 +187,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
   );
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-3 py-6 overflow-y-auto" onClick={onClose} role="dialog" aria-modal="true" aria-label="Flat details">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-3 py-6 overflow-y-auto" onClick={saving ? undefined : onClose} role="dialog" aria-modal="true" aria-label="Flat details">
       <div className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between border-b border-gray-100 px-5 py-4">
           <div>
@@ -104,7 +199,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
           </div>
           <div className="flex items-center gap-2">
             {data && <Link href={`/real-estate/units/${unitId}`} className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 hover:underline"><ExternalLink className="w-3.5 h-3.5" /> Full Page</Link>}
-            <button onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+            <button disabled={saving} onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
           </div>
         </div>
 
@@ -117,13 +212,49 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                 <p className="font-bold text-gray-800 mb-2">{sale ? "Sold To (Buyer)" : booking ? "Booked By (Buyer)" : "Buyer"}</p>
                 {buyer ? (
                   <div className="border border-gray-100 rounded-xl px-4 py-3 space-y-1">
-                    <p className="font-bold text-gray-900">{buyer.customerName || buyer.name || "—"}</p>
-                    {(buyer.customerPhone || buyer.phone) && (
-                      <a href={`tel:${buyer.customerPhone || buyer.phone}`} className="inline-flex items-center gap-1 text-amber-600 hover:underline">
-                        <Phone className="w-3.5 h-3.5" /> {buyer.customerPhone || buyer.phone}
-                      </a>
+                    {mode === "buyer" ? (
+                      <form onSubmit={saveEntry} className="space-y-3 pb-2">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="font-medium">Customer name
+                            <input autoFocus required maxLength={200} value={contact.customerName} disabled={saving}
+                              onChange={event => setContact({ ...contact, customerName: event.target.value })}
+                              className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2" />
+                          </label>
+                          <label className="font-medium">Phone number
+                            <input type="tel" required maxLength={50} value={contact.customerPhone} disabled={saving}
+                              onChange={event => setContact({ ...contact, customerPhone: event.target.value })}
+                              className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2" />
+                          </label>
+                          <label className="font-medium sm:col-span-2">Address
+                            <textarea required rows={2} maxLength={500} value={contact.customerAddress} disabled={saving}
+                              onChange={event => setContact({ ...contact, customerAddress: event.target.value })}
+                              className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2" />
+                          </label>
+                        </div>
+                        {controls(!validBuyer)}
+                      </form>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-bold text-gray-900 break-words">{name || "—"}</p>
+                        {buyer.id && !mode && (
+                          <button onClick={() => openForm("buyer")} className="flex cursor-pointer items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-brand-action">
+                            <Pencil size={14} /> Edit buyer
+                          </button>
+                        )}
+                      </div>
                     )}
-                    {(sale?.customerAddress || buyer.customerAddress || buyer.address) && <p className="text-gray-500">{sale?.customerAddress || buyer.customerAddress || buyer.address}</p>}
+                    {mode !== "buyer" && (
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 py-1">
+                        <dt className="text-gray-500">Phone</dt>
+                        <dd>{phone ? (
+                          <a href={`tel:${phone}`} className="inline-flex items-center gap-1 text-brand-action hover:underline">
+                            <Phone size={14} /> {phone}
+                          </a>
+                        ) : "Not provided"}</dd>
+                        <dt className="text-gray-500">Address</dt>
+                        <dd className="whitespace-pre-line [overflow-wrap:anywhere]">{address || "Not provided"}</dd>
+                      </dl>
+                    )}
                     {sale?.saleDate && <p className="text-gray-500">Sale date: {fmtDate(sale.saleDate)}</p>}
                     {!sale && booking?.bookingDate && <p className="text-gray-500">Booking date: {fmtDate(booking.bookingDate)}{booking.status ? ` · ${booking.status}` : ""}</p>}
                     {bookings.length > 0 && (
@@ -143,7 +274,71 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
               </div>
 
               <div>
-                <p className="font-bold text-gray-800 mb-2">Payment A-Z</p>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-bold text-gray-800">Payments</h4>
+                  {sale?.id && due > 0 && !mode && (
+                    <button onClick={() => openForm("payment")} className="flex cursor-pointer items-center gap-2 rounded-lg bg-brand-action px-4 py-2 font-semibold text-white hover:bg-brand-ink">
+                      <Plus size={16} /> Record payment
+                    </button>
+                  )}
+                </div>
+                {advanceCount > 0 && !mode && (
+                  <div className="mb-3 max-h-52 overflow-y-auto rounded-xl bg-green-50 px-4 py-3 text-green-800">
+                    <b>Advance payments</b>
+                    {rows.filter(hasAdvance).map((row, index) => (
+                      <div key={row.id || index} className="mt-2 flex flex-wrap justify-between gap-2 border-t border-green-100 pt-2">
+                        <div>{row.label || "Installment"}<br />Due {fmtDate(row.dueDate)}
+                          <p className="text-xs">{row.remaining > 0 ? "Remaining " + formatCurrency(row.remaining) : "Fully paid"}</p>
+                        </div>
+                        <PaymentHistory row={row} earlyOnly />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {mode === "payment" && (
+                  <form onSubmit={saveEntry} className="mb-4 space-y-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block font-semibold">Payment date
+                        <input type="date" required max={localDay()} value={received} disabled={saving}
+                          onChange={event => setReceived(event.target.value)}
+                          className="mt-1 block w-full rounded-lg border border-blue-200 bg-white px-3 py-2" />
+                      </label>
+                      {next && (
+                        <label className="block min-w-0 font-semibold">Apply payment to
+                          <select value={scheduleId} disabled={saving} onChange={event => setScheduleId(event.target.value)}
+                            className="mt-1 block w-full rounded-lg border border-blue-200 bg-white px-3 py-2">
+                            <option value="">Oldest unpaid first</option>
+                            {rows.filter(row => row.id && row.remaining > 0).map(row => (
+                              <option key={row.id} value={row.id}>
+                                {row.label || "Installment"} / {fmtDate(row.dueDate)} / {formatCurrency(row.remaining)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                    <label className="block font-semibold">Amount received (BDT)
+                      <input autoFocus required type="number" min="0.01" step="0.01" max={limit} disabled={saving}
+                        value={entry} onChange={event => setEntry(event.target.value)} placeholder="Enter amount"
+                        className="mt-1 block w-full rounded-lg border border-blue-200 bg-white px-3 py-2" />
+                    </label>
+                    {next && (
+                      <button type="button" disabled={saving} onClick={() => setEntry(String(Math.min((selectedRow || next).remaining, due)))}
+                        className="cursor-pointer text-sm font-semibold text-brand-action underline">
+                        Use {selectedRow ? "selected" : "next"} installment balance ({formatCurrency(Math.min((selectedRow || next).remaining, due))})
+                      </button>
+                    )}
+                    {selectedRow && received && <p className="font-medium text-brand-action">Due {fmtDate(selectedRow.dueDate)} / {paymentTiming(received, selectedRow.dueDate)}</p>}
+                    {entry && !validAmount && <p role="alert" className="text-red-700">Enter a positive amount up to {formatCurrency(limit)}.</p>}
+                    {allocations.map(({ label, applied, dueDate }, index) => (
+                      <p key={index} className="flex flex-wrap justify-between gap-2"><span>{label}
+                        {dueDate && received && !selectedRow && <span className="block text-xs text-brand-action">Due {fmtDate(dueDate)} / {paymentTiming(received, dueDate)}</span>}
+                      </span><b>{formatCurrency(applied)}</b></p>
+                    ))}
+                    {validAmount && <p className="border-t border-blue-200 pt-2">Balance after payment <b>{formatCurrency(due - amount)}</b></p>}
+                    {controls(!validAmount || !received || received > localDay())}
+                  </form>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {stat("List Price", formatCurrency(listPrice))}
                   {stat(sale ? "Sale Price (Total)" : "Sale Price", sale ? formatCurrency(total) : "—")}
@@ -177,7 +372,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                     <table className="w-full text-sm min-w-[560px]">
                       <thead className="sticky top-0 bg-gray-50"><tr className="text-left text-gray-500 border-b">
                         <th className="p-2.5">#</th>{rows.some((r: any) => r.label) && <th className="p-2.5">Milestone</th>}<th className="p-2.5">Due Date</th><th className="p-2.5">Amount</th>
-                        <th className="p-2.5">Paid</th><th className="p-2.5">Remaining</th><th className="p-2.5">Status</th><th className="p-2.5">Paid Date</th>
+                        <th className="p-2.5">Paid</th><th className="p-2.5">Remaining</th><th className="p-2.5">Status</th><th className="p-2.5">Payment history</th>
                       </tr></thead>
                       <tbody>{rows.map((r: any, i: number) => (
                         <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
@@ -187,7 +382,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
                           <td className="p-2.5 text-green-700">{formatCurrency(r.paidAmount)}</td>
                           <td className="p-2.5 font-semibold">{r.remaining > 0 ? formatCurrency(r.remaining) : "—"}</td>
                           <td className="p-2.5 capitalize">{r.overdue ? "overdue" : r.remaining <= 0 ? "paid" : String(r.status || "due")}</td>
-                          <td className="p-2.5">{fmtDate(r.paidDate)}</td>
+                          <td className="p-2.5"><PaymentHistory row={r} /></td>
                         </tr>
                       ))}</tbody>
                     </table>
@@ -217,6 +412,7 @@ export default function FlatDetailModal({ unitId, onClose }: { unitId: string | 
 
 // Real flat/land grid for a project page — clicking opens the popup above.
 export function ProjectFlatGrid({ projectId }: { projectId: string }) {
+  const [revision, setRevision] = useState(0);
   const [units, setUnits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
@@ -228,7 +424,7 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
       .catch(() => { if (alive) setUnits([]); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [projectId]);
+  }, [projectId, revision]);
 
   if (loading) return <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>;
   if (!units.length) return (
@@ -274,7 +470,7 @@ export function ProjectFlatGrid({ projectId }: { projectId: string }) {
           );
         })}
       </div>
-      <FlatDetailModal unitId={selected} onClose={() => setSelected(null)} />
+      <FlatDetailModal unitId={selected} onChanged={() => setRevision(value => value + 1)} onClose={() => setSelected(null)} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PaymentHistory, hasAdvance } from "./payment-history";
 import ProjectOverview from "@/components/project-overview";
 import FlatDetailModal from "@/components/flat-detail-modal";
 import MaterialChoices, { matCost, matCustomer, matItem, matChoice, matNote, matStatus, matUnitNo } from "@/components/material-choices";
@@ -189,7 +190,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     if (!saleId || !(row.remaining > 0)) { showToast("Sale not found for this installment — please collect from the flat details", "error"); return; }
     if (!(await confirmAction(`Collect ${formatCurrency(row.remaining)}?`, "Collect Installment", { confirmLabel: "Collect" }))) return;
     setBusy(true);
-    try { await realEstateApi.collectSale(saleId, { amount: row.remaining }); showToast("Collection recorded", "success"); await load(); }
+    try { await realEstateApi.collectSale(saleId, { amount: row.remaining, scheduleId: row.id }); showToast("Collection recorded", "success"); await load(); }
     catch (err: any) { showToast(errMsg(err, "Could not collect the payment"), "error"); }
     finally { setBusy(false); }
   }
@@ -236,7 +237,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     return (
       <div className="space-y-5">
         {banner}
-        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+        <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold tracking-tight text-brand-ink">Project overview</h2>
           <button onClick={load} className="flex items-center gap-2 text-sm font-medium text-brand-action cursor-pointer">
@@ -335,7 +336,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     return (
       <div className="space-y-4">
         {header}{banner}
-        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+        <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -447,7 +448,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     return (
       <div className="space-y-4">
         {header}{banner}
-        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+        <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -570,12 +571,12 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
   // ── Installments ──────────────────────────────────────────────────────
   if (section === "Installments") {
     const rows = installments.filter((r) =>
-      kistiFilter === "all" ? true : kistiFilter === "overdue" ? r.overdue
+      kistiFilter === "all" ? true : kistiFilter === "advance" ? hasAdvance(r) : kistiFilter === "overdue" ? r.overdue
       : kistiFilter === "paid" ? r.remaining <= 0 : r.remaining > 0 && !r.overdue);
     return (
       <div className="space-y-4">
         {header}{banner}
-        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+        <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
         <div className="grid sm:grid-cols-3 gap-4">
           {[{ l: "Total Installment Due", v: formatCurrency(installments.reduce((a, r) => a + r.remaining, 0)), t: "text-red-600" },
             { l: "Overdue", v: `${totals.overdueCount} · ${formatCurrency(totals.overdueAmount)}`, t: "text-red-600" },
@@ -589,8 +590,8 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Installments ({rows.length})</CardTitle>
-              <div className="flex gap-1.5">
-                {[["all", "All"], ["overdue", "Overdue"], ["upcoming", "Upcoming"], ["paid", "Paid"]].map(([k, label]) => (
+              <div className="flex flex-wrap gap-1.5">
+                {[["all", "All"], ["advance", "Advance payments"], ["overdue", "Overdue"], ["upcoming", "Upcoming"], ["paid", "Paid"]].map(([k, label]) => (
                   <button key={k} onClick={() => setKistiFilter(k)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold ${kistiFilter === k ? "bg-amber-500 text-white" : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"}`}>{label}</button>
                 ))}
@@ -603,7 +604,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
                 <thead><tr className="text-left text-gray-500 border-b bg-gray-50">
                   <th className="p-3">Flat</th><th className="p-3">Customer</th><th className="p-3">Due Date</th>
                   <th className="p-3">Amount</th><th className="p-3">Paid</th><th className="p-3">Remaining</th>
-                  <th className="p-3">Status</th><th className="p-3"></th></tr></thead>
+                  <th className="p-3">Payment history</th><th className="p-3">Status</th><th className="p-3"></th></tr></thead>
                 <tbody>{rows.map((r: any, i: number) => (
                   <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : "hover:bg-amber-50/40"}`}>
                     <td className="p-3 font-semibold">{r.unitId
@@ -615,6 +616,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
                     <td className="p-3">{formatCurrency(r.amount)}</td>
                     <td className="p-3">{formatCurrency(r.paidAmount)}</td>
                     <td className="p-3 font-semibold">{formatCurrency(r.remaining)}</td>
+                    <td className="p-3"><PaymentHistory row={r} earlyOnly={kistiFilter === "advance"} /></td>
                     <td className="p-3 capitalize">{r.overdue ? "overdue" : r.remaining <= 0 ? "paid" : String(r.status || "due")}</td>
                     <td className="p-3">{r.remaining > 0 && (
                       <button disabled={busy} onClick={() => collectKisti(r)} className="px-2.5 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-bold">Collect</button>
@@ -622,7 +624,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
                   </tr>
                 ))}</tbody>
               </table>
-            ) : <p className="p-6 text-sm text-gray-500">No installments yet. Enter an installment count at sale time and the schedule will be created automatically.</p>}
+            ) : <p className="p-6 text-sm text-gray-500">{installments.length ? "No installments match this filter." : "No installments yet."}</p>}
           </CardContent>
         </Card>
       </div>
@@ -633,7 +635,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
   return (
     <div className="space-y-4">
       {header}{banner}
-        <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+        <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
       <MaterialChoices choices={materials} units={units} projectId={projectId} onChanged={load} />
     </div>
   );

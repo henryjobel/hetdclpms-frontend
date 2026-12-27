@@ -130,7 +130,7 @@ export default function DirectoriesPage() {
                 </form>
               </CardContent></Card>
 
-              <FlatDetailModal unitId={selectedFlat} onClose={() => setSelectedFlat(null)} />
+              <FlatDetailModal unitId={selectedFlat} onChanged={() => loadOverview(projectId)} onClose={() => setSelectedFlat(null)} />
               <Card><CardHeader><CardTitle>Flats &amp; Buyers — price, sale, down payment, installments <span className="text-xs font-normal text-gray-400">— click a flat row for full details</span></CardTitle></CardHeader><CardContent>
                 <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="py-2">Flat</th><th>List Price</th><th>Status</th><th>Buyer</th><th>Phone</th><th>Sell Price</th><th>Down Payment</th><th>Paid</th><th>Due</th><th>Installment</th></tr></thead>
                 <tbody>{ov.flats.map((f: any) => <tr key={f.unitId} onClick={() => setSelectedFlat(f.unitId)} title="Click: full details popup" className="border-b cursor-pointer hover:bg-amber-50/60"><td className="py-2 font-bold text-amber-700">{f.unitNo} ({f.type})</td><td>{formatCurrency(f.listPrice)}</td><td><Badge>{f.effectiveStatus || f.status}</Badge></td>
