@@ -1,4 +1,4 @@
-﻿import { formatCurrency } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 const calendar = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
@@ -60,6 +60,27 @@ export function PaymentHistory({ row, earlyOnly = false }: { row: Schedule; earl
           ) : <span>Date unavailable</span>}
         </div>
       ))}
+    </div>
+  );
+}
+
+interface AdjustedInstallment {
+  amount: number;
+  carriedIn?: number;
+  carriedOut?: number;
+  carriedToDate?: string;
+}
+
+export function ScheduleAmount({ row }: { row: AdjustedInstallment }) {
+  const { amount, carriedIn = 0, carriedOut = 0, carriedToDate } = row;
+  if (!carriedIn && !carriedOut) return <>{formatCurrency(amount)}</>;
+  return (
+    <div className="min-w-36 text-xs">
+      <b>{formatCurrency(amount)}</b>
+      <p className="text-slate-500">Original {formatCurrency(amount - carriedIn + carriedOut)}</p>
+      {carriedIn > 0 && <p className="text-brand-action">+ {formatCurrency(carriedIn)} carried in</p>}
+      {carriedOut > 0 && <p className="text-brand-action">Moved {formatCurrency(carriedOut)}
+        {carriedToDate && " to " + localDay(carriedToDate)}</p>}
     </div>
   );
 }

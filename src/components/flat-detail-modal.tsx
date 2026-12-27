@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
+import { ScheduleAmount, PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
 import Link from "next/link";
 import { realEstateApi } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
@@ -21,13 +21,15 @@ interface FlatDetailProps {
   unitId: string | null;
   onClose: () => void;
   onChanged?: () => void;
+  initialScheduleId?: string;
 }
 
-export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDetailProps) {
+export default function FlatDetailModal({ unitId, onClose, onChanged, initialScheduleId }: FlatDetailProps) {
   const [revision, setRevision] = useState(0);
   const [mode, setMode] = useState<"buyer" | "payment" | null>(null);
   const [contact, setContact] = useState({ customerName: "", customerPhone: "", customerAddress: "" });
   const [received, setReceived] = useState("");
+  const [carry, setCarry] = useState(false);
   const [scheduleId, setScheduleId] = useState("");
   const [entry, setEntry] = useState("");
   const [saving, setSaving] = useState(false);
@@ -58,13 +60,20 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
             sched = arr(plan?.schedule ?? plan?.installments ?? plan);
           } catch { /* no plan means an empty schedule */ }
         }
-        if (alive) setSchedule(sched);
+        if (!alive) return;
+        setSchedule(sched);
+        if (initialScheduleId && revision === 0 && sale && sched.some(row =>
+          row.id === initialScheduleId && num(row.amount) > num(row.paidAmount))) {
+          setReceived(localDay());
+          setScheduleId(initialScheduleId);
+          setMode("payment");
+        }
       } catch (e: any) {
         if (alive) setError(e?.response?.data?.error || "Could not load flat details");
       } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
-  }, [unitId, revision]);
+  }, [unitId, revision, initialScheduleId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !saving) onClose(); };
@@ -116,6 +125,11 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
   const selectedRow = rows.find(row => row.id === scheduleId);
   const limit = Math.min(due, selectedRow?.remaining ?? due);
   const validAmount = Number.isFinite(amount) && amount > 0 && amount <= limit;
+  const source = selectedRow || next;
+  const balance = source ? Math.round((source.remaining - amount) * 100) / 100 : 0;
+  const target = validAmount && balance > 0 && source?.id && !source.carriedOut
+    ? rows.find(row => row.id && row.remaining > 0 && new Date(row.dueDate) > new Date(source.dueDate))
+    : null;
   const advanceCount = rows.filter(hasAdvance).length;
   const allocations = [];
   if (mode === "payment" && validAmount) {
@@ -135,6 +149,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
     setEntry("");
     setReceived(localDay());
     setScheduleId("");
+    setCarry(false);
     setSaveError("");
     setMode(action);
   }
@@ -152,7 +167,9 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
       } else {
         if (!sale?.id || !validAmount) return;
         await realEstateApi.collectSale(sale.id, {
-          amount, expectedPaidAmount: paid, paidDate: received, scheduleId: scheduleId || undefined,
+          amount, expectedPaidAmount: paid, paidDate: received,
+          scheduleId: carry && target ? source.id : scheduleId || undefined,
+          carryForward: carry && target ? { targetId: target.id, balance, targetRemaining: target.remaining } : undefined,
         });
       }
     } catch (err: any) {
@@ -305,7 +322,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
                       </label>
                       {next && (
                         <label className="block min-w-0 font-semibold">Apply payment to
-                          <select value={scheduleId} disabled={saving} onChange={event => setScheduleId(event.target.value)}
+                          <select value={scheduleId} disabled={saving} onChange={event => { setScheduleId(event.target.value); setCarry(false); }}
                             className="mt-1 block w-full rounded-lg border border-blue-200 bg-white px-3 py-2">
                             <option value="">Oldest unpaid first</option>
                             {rows.filter(row => row.id && row.remaining > 0).map(row => (
@@ -319,7 +336,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
                     </div>
                     <label className="block font-semibold">Amount received (BDT)
                       <input autoFocus required type="number" min="0.01" step="0.01" max={limit} disabled={saving}
-                        value={entry} onChange={event => setEntry(event.target.value)} placeholder="Enter amount"
+                        value={entry} onChange={event => { setEntry(event.target.value); setCarry(false); }} placeholder="Enter amount"
                         className="mt-1 block w-full rounded-lg border border-blue-200 bg-white px-3 py-2" />
                     </label>
                     {next && (
@@ -335,6 +352,25 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
                         {dueDate && received && !selectedRow && <span className="block text-xs text-brand-action">Due {fmtDate(dueDate)} / {paymentTiming(received, dueDate)}</span>}
                       </span><b>{formatCurrency(applied)}</b></p>
                     ))}
+                    {target && (
+                      <div className="rounded-lg border border-blue-200 bg-white p-3">
+                        <label className="flex cursor-pointer items-start gap-2 font-semibold text-brand-ink">
+                          <input type="checkbox" checked={carry} disabled={saving}
+                            className="mt-0.5 size-4 shrink-0 accent-brand-action"
+                            onChange={event => setCarry(event.target.checked)} />
+                          Move {formatCurrency(balance)} to the next installment
+                        </label>
+                        {carry ? (
+                          <div className="mt-3 space-y-1 text-sm">
+                            <p>Due {fmtDate(target.dueDate)}</p>
+                            <p>{formatCurrency(target.remaining)} + {formatCurrency(balance)} carried forward</p>
+                            <p className="font-semibold text-green-800">Next payment: {formatCurrency(target.remaining + balance)}</p>
+                          </div>
+                        ) : (
+                          <p className="mt-1 pl-6 text-xs text-gray-600">{formatCurrency(balance)} stays due on {fmtDate(source.dueDate)}.</p>
+                        )}
+                      </div>
+                    )}
                     {validAmount && <p className="border-t border-blue-200 pt-2">Balance after payment <b>{formatCurrency(due - amount)}</b></p>}
                     {controls(!validAmount || !received || received > localDay())}
                   </form>
@@ -346,7 +382,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
                   {stat("Amount Paid", sale ? formatCurrency(paid) : "—", "text-green-700")}
                   {stat("Amount Due", sale ? formatCurrency(due) : "—", "text-red-600")}
                   {stat("Total Installments", rows.length ? `${rows.length}` : "—")}
-                  {stat("Paid Installment", rows.length ? `${paidCount} / ${rows.length}` : "—", "text-green-700")}
+                  {stat("Settled installments", rows.length ? `${paidCount} / ${rows.length}` : "—", "text-green-700")}
                   {stat("Remaining Installments", rows.length ? `${rows.length - paidCount}` : "—", "text-red-600")}
                   {stat("Overdue Installment", overdueRows.length ? `${overdueRows.length} · ${formatCurrency(overdueRows.reduce((a, r) => a + r.remaining, 0))}` : "None", overdueRows.length ? "text-red-600" : "text-green-700")}
                 </div>
@@ -360,6 +396,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
                 )}
                 <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-gray-600">
                   <p>Next Installment: <b>{next ? `${fmtDate(next.dueDate)} (${formatCurrency(next.remaining)})` : ps.nextDueDate ? `${fmtDate(ps.nextDueDate)}${ps.nextDueAmount ? ` (${formatCurrency(num(ps.nextDueAmount))})` : ""}` : "—"}</b></p>
+                  {next?.carriedIn > 0 && <p className="w-full rounded-lg bg-blue-50 p-3 text-brand-action">Includes {formatCurrency(next.carriedIn)} carried forward from earlier installments.</p>}
                   <p>Last Payment: <b>{fmtDate(ps.lastPaymentDate)}</b></p>
                   {data.description && <p className="text-gray-500">{data.description}</p>}
                 </div>
@@ -378,10 +415,10 @@ export default function FlatDetailModal({ unitId, onClose, onChanged }: FlatDeta
                         <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
                           <td className="p-2.5">{r.installmentNo ?? r.number ?? i + 1}</td>{rows.some((x: any) => x.label) && <td className="p-2.5 font-semibold">{r.label || "—"}</td>}
                           <td className="p-2.5">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
-                          <td className="p-2.5">{formatCurrency(r.amount)}</td>
+                          <td className="p-2.5"><ScheduleAmount row={r} /></td>
                           <td className="p-2.5 text-green-700">{formatCurrency(r.paidAmount)}</td>
                           <td className="p-2.5 font-semibold">{r.remaining > 0 ? formatCurrency(r.remaining) : "—"}</td>
-                          <td className="p-2.5 capitalize">{r.overdue ? "overdue" : r.remaining <= 0 ? "paid" : String(r.status || "due")}</td>
+                          <td className="p-2.5 capitalize">{r.overdue ? "overdue" : r.remaining <= 0 ? (r.carriedOut ? "Carried forward" : "paid") : String(r.status || "due")}</td>
                           <td className="p-2.5"><PaymentHistory row={r} /></td>
                         </tr>
                       ))}</tbody>

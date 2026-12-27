@@ -1,7 +1,7 @@
 "use client";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { PaymentHistory } from "@/components/payment-history";
+import { ScheduleAmount, PaymentHistory } from "@/components/payment-history";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import MaterialChoices from "@/components/material-choices";
@@ -152,9 +152,9 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
               <tbody>{schedule.map((r: any, i: number) => (
                 <tr key={r.id || i} className={`border-b ${r.overdue ? "bg-red-50 text-red-700" : ""}`}>
                   <td className="p-3">{i + 1}</td><td className="p-3">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
-                  <td className="p-3">{formatCurrency(r.amount)}</td><td className="p-3">{formatCurrency(r.paidAmount)}</td>
+                  <td className="p-3"><ScheduleAmount row={r} /></td><td className="p-3">{formatCurrency(r.paidAmount)}</td>
                   <td className="p-3">{formatCurrency(r.remaining)}</td>
-                  <td className="p-3 capitalize">{r.overdue ? "overdue" : r.status}</td><td className="p-3"><PaymentHistory row={r} /></td>
+                  <td className="p-3 capitalize">{r.overdue ? "overdue" : r.carriedOut && !r.remaining ? "Carried forward" : r.status}</td><td className="p-3"><PaymentHistory row={r} /></td>
                   <td className="p-3">{r.remaining > 0 && <button disabled={busy} onClick={() => collect(r.remaining, r.id)}
                     className="px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs">Collect</button>}</td>
                 </tr>))}</tbody></table>

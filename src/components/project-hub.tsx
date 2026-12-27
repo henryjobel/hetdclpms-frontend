@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PaymentHistory, hasAdvance } from "./payment-history";
+import { ScheduleAmount, PaymentHistory, hasAdvance } from "./payment-history";
 import ProjectOverview from "@/components/project-overview";
 import FlatDetailModal from "@/components/flat-detail-modal";
 import MaterialChoices, { matCost, matCustomer, matItem, matChoice, matNote, matStatus, matUnitNo } from "@/components/material-choices";
@@ -95,6 +95,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
   const [custSearch, setCustSearch] = useState("");
   const [kistiFilter, setKistiFilter] = useState("all");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [collectRow, setCollectRow] = useState<{ unitId: string; id: string } | null>(null);
   const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
   const [showFlatForm, setShowFlatForm] = useState(false);
   const emptyFlat = { unitNo: "", type: "FLAT", floor: "", size: "", sizeUnit: "SFT", facing: "", price: "", status: "AVAILABLE", description: "" };
@@ -186,6 +187,10 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
   }
 
   async function collectKisti(row: any) {
+    if (row.unitId && row.id) {
+      setCollectRow({ unitId: row.unitId, id: row.id });
+      return;
+    }
     const saleId = row.saleId || saleOf(units.find((u) => u.id === row.unitId) || {})?.id;
     if (!saleId || !(row.remaining > 0)) { showToast("Sale not found for this installment — please collect from the flat details", "error"); return; }
     if (!(await confirmAction(`Collect ${formatCurrency(row.remaining)}?`, "Collect Installment", { confirmLabel: "Collect" }))) return;
@@ -576,6 +581,10 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     return (
       <div className="space-y-4">
         {header}{banner}
+        {collectRow && (
+          <FlatDetailModal unitId={collectRow.unitId} initialScheduleId={collectRow.id}
+            onChanged={load} onClose={() => setCollectRow(null)} />
+        )}
         <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
         <div className="grid sm:grid-cols-3 gap-4">
           {[{ l: "Total Installment Due", v: formatCurrency(installments.reduce((a, r) => a + r.remaining, 0)), t: "text-red-600" },
@@ -613,11 +622,11 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
                     <td className="p-3">{r.customerName || "—"}
                       {r.customerPhone && <a href={`tel:${r.customerPhone}`} className="block text-xs text-amber-600 hover:underline">{r.customerPhone}</a>}</td>
                     <td className="p-3">{fmtDate(r.dueDate)}{r.overdue ? ` (${r.daysOverdue}d overdue)` : ""}</td>
-                    <td className="p-3">{formatCurrency(r.amount)}</td>
+                    <td className="p-3"><ScheduleAmount row={r} /></td>
                     <td className="p-3">{formatCurrency(r.paidAmount)}</td>
                     <td className="p-3 font-semibold">{formatCurrency(r.remaining)}</td>
                     <td className="p-3"><PaymentHistory row={r} earlyOnly={kistiFilter === "advance"} /></td>
-                    <td className="p-3 capitalize">{r.overdue ? "overdue" : r.remaining <= 0 ? "paid" : String(r.status || "due")}</td>
+                    <td className="p-3 capitalize">{r.overdue ? "overdue" : r.remaining <= 0 ? (r.carriedOut ? "Carried forward" : "paid") : String(r.status || "due")}</td>
                     <td className="p-3">{r.remaining > 0 && (
                       <button disabled={busy} onClick={() => collectKisti(r)} className="px-2.5 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-bold">Collect</button>
                     )}</td>

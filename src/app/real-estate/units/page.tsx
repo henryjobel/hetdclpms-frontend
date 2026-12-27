@@ -1,16 +1,34 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DataTable } from "@/components/ui/data-table";
+import { useSearchParams } from "next/navigation";
+import { PROJECT_STATUS_LABELS } from "@/lib/constants";
+import styles from "@/app/projects/projects.module.css";
 import { realEstateApi, projectsApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
 import { formatCurrency } from "@/lib/utils";
-import { Plus, Loader2, X, Pencil, Trash2, Eye } from "lucide-react";
+import { Plus, Loader2, X, Pencil, Trash2, Eye, ArrowLeft, ArrowRight, Search, MapPin } from "lucide-react";
 import Link from "next/link";
 import FlatDetailModal from "@/components/flat-detail-modal";
 
-interface Project { id: string; name: string }
+interface Project {
+  id: string;
+  name: string;
+  location: string;
+  type: string;
+  status: string;
+  _count?: { propertyUnits: number };
+}
+
+async function loadProjects() {
+  const projects: Project[] = [];
+  for (let page = 1; ; page++) {
+    const { data } = await projectsApi.getAll({ page: String(page), limit: "100", unitCount: "true" });
+    projects.push(...data.data);
+    if (!data.data.length || projects.length >= (data.total ?? projects.length)) return projects;
+  }
+}
+
 interface UnitRow {
   id: string;
   unitNo: string;
@@ -38,6 +56,15 @@ const defaultForm = {
 };
 
 export default function RealEstateUnitsPage() {
+  return <Suspense fallback={<Loader2 className="animate-spin" />}><UnitBrowser /></Suspense>;
+}
+
+function UnitBrowser() {
+  const projectId = useSearchParams().get("projectId") || "";
+  return <UnitList key={projectId} projectId={projectId} />;
+}
+
+function UnitList({ projectId }: { projectId: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [showModal, setShowModal] = useState(false);
@@ -45,30 +72,42 @@ export default function RealEstateUnitsPage() {
   const [form, setForm] = useState(defaultForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [filterProject, setFilterProject] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [filterStatus, setFilterStatus] = useState("");
   const [search, setSearch] = useState("");
   const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
 
-  async function fetchUnits(p = filterProject, st = filterStatus, q = search) {
-    const params: Record<string, string> = {};
-    if (p) params.projectId = p;
-    if (st) params.status = st;
-    if (q.trim()) params.search = q.trim();
-    const ur = await realEstateApi.getUnits(params);
-    setUnits(ur.data.data || []);
-  }
+  const refresh = () => setRevision(value => value + 1);
 
-  async function fetchAll() {
-    try {
-      const [pr] = await Promise.all([projectsApi.getAll(), fetchUnits()]);
-      setProjects(pr.data.data || []);
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    let current = true;
+    setFailed(false);
+    setLoading(true);
+    Promise.all([
+      loadProjects(),
+      projectId ? realEstateApi.getUnits({ projectId }).then(response => response.data.data) : [],
+    ]).then(([allProjects, projectUnits]) => {
+      if (!current) return;
+      setProjects(allProjects);
+      setUnits(projectUnits);
+    }).catch(() => {
+      if (current) setFailed(true);
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [projectId, revision]);
 
-  useEffect(() => { fetchAll(); }, []);
+  const project = projects.find(item => item.id === projectId);
+  const query = search.trim().toLowerCase();
+  const matches = (value?: string | null) => value?.toLowerCase().includes(query);
+  const visibleProjects = projects.filter(item => matches(item.name) || matches(item.location));
+  const visibleUnits = units.filter(unit => {
+    const buyer = unit.sales?.[0] || unit.bookings?.[0];
+    return (!filterStatus || (unit.effectiveStatus || unit.status) === filterStatus) &&
+      (matches(unit.unitNo) || matches(buyer?.customerName) || matches(buyer?.customerPhone));
+  });
 
   function closeModal() {
     setShowModal(false);
@@ -120,7 +159,7 @@ export default function RealEstateUnitsPage() {
       if (editId) await realEstateApi.updateUnit(editId, payload);
       else await realEstateApi.createUnit(payload);
       closeModal();
-      await fetchUnits();
+      refresh();
     } catch (err: unknown) {
       showToast((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Failed to save unit", "error");
     } finally {
@@ -131,67 +170,112 @@ export default function RealEstateUnitsPage() {
   async function handleDelete(id: string) {
     if (!(await confirmAction("Delete this unit?"))) return;
     await realEstateApi.deleteUnit(id);
-    await fetchUnits();
+    refresh();
   }
 
   return (
-    <MainLayout title="Flat / Land Units" subtitle="Manage available, booked and sold units">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Unit List</CardTitle>
-          <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500 text-white text-sm font-medium">
-            <Plus className="w-4 h-4" /> Add Unit
-          </button>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="flex flex-wrap gap-3 p-4 border-b border-gray-100">
-            <select value={filterProject} onChange={(e) => { setFilterProject(e.target.value); fetchUnits(e.target.value, filterStatus, search); }} className="px-3 py-2 text-sm border border-gray-200 rounded-lg">
-              <option value="">All Projects</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+    <MainLayout title="Flat / Land Units" subtitle={project?.name}>
+      <div className={styles.portfolio}>
+        {projectId && (
+          <Link href="/real-estate/units" className="mb-4 inline-flex items-center gap-2 font-semibold text-brand-action">
+            <ArrowLeft size={16} /> All projects
+          </Link>
+        )}
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <label className="flex min-w-0 flex-auto items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 focus-within:border-brand-blue">
+            <Search size={17} className="shrink-0 text-gray-500" />
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+              aria-label={projectId ? "Search units" : "Search projects"}
+              placeholder={projectId ? "Unit number, buyer or phone" : "Search projects by name or location"}
+              className="h-10 w-full min-w-0 outline-none" />
+          </label>
+          {projectId && (
+            <select aria-label="Unit status" value={filterStatus} onChange={event => setFilterStatus(event.target.value)}
+              className="h-10 rounded-lg border border-gray-200 bg-white px-3">
+              <option value="">All statuses</option>
+              {["AVAILABLE", "BOOKED", "SOLD", "HANDED_OVER", "HOLD"].map(status =>
+                <option key={status} value={status}>{status.replace("_", " ")}</option>)}
             </select>
-            <select value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); fetchUnits(filterProject, e.target.value, search); }} className="px-3 py-2 text-sm border border-gray-200 rounded-lg">
-              <option value="">All Status</option>
-              {["AVAILABLE", "BOOKED", "SOLD", "HANDED_OVER", "HOLD"].map((x) => <option key={x} value={x}>{x.replace("_", " ")}</option>)}
-            </select>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") fetchUnits(); }}
-              placeholder="Search flat no / buyer, Enter" className="px-3 py-2 text-sm border border-gray-200 rounded-lg flex-1 min-w-52" />
-          </div>
-          {loading ? (
-            <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>
-          ) : (
-            <DataTable
-              onRowClick={(row) => setSelectedFlat((row as unknown as UnitRow).id)}
-              data={units as unknown as Record<string, unknown>[]}
-              columns={[
-                { key: "unitNo", header: "Unit No (click = details)", render: (v) => <span className="font-bold text-amber-700">{String(v)}</span> },
-                { key: "type", header: "Type" },
-                { key: "project", header: "Project", render: (_v, row) => (row as unknown as UnitRow).project.name },
-                { key: "block", header: "Block", render: (_v, row) => (row as unknown as UnitRow).block?.name || "—" },
-                { key: "road", header: "Road", render: (_v, row) => (row as unknown as UnitRow).road?.name || "—" },
-                { key: "size", header: "Size", render: (_v, row) => {
-                  const item = row as unknown as UnitRow;
-                  return item.size ? `${item.size} ${item.sizeUnit || ""}` : "—";
-                } },
-                { key: "price", header: "List / Sale Price", render: (_v, row) => { const u = row as unknown as UnitRow; const list = u.listPrice ?? u.price; const saleP = u.salePrice ?? u.sales?.[0]?.saleAmount; return <span>{formatCurrency(list)}{saleP != null && saleP !== list ? <span className="block text-xs font-semibold text-gray-700">Sale {formatCurrency(saleP)}</span> : null}</span>; } },
-                { key: "buyer", header: "Buyer", render: (_v, row) => { const u = row as unknown as UnitRow; const b = u.sales?.[0] || u.bookings?.[0]; return b ? `${b.customerName}${b.customerPhone ? ` (${b.customerPhone})` : ""}` : "—"; } },
-                { key: "due", header: "Due", render: (_v, row) => { const u = row as unknown as UnitRow; return u.sales?.[0] ? formatCurrency(u.sales[0].dueAmount) : "—"; } },
-                { key: "status", header: "Status", render: (_v, row) => { const v = (row as unknown as UnitRow).effectiveStatus || (row as unknown as UnitRow).status; return ( <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${v === "AVAILABLE" ? "bg-green-50 text-green-700" : v === "BOOKED" ? "bg-amber-50 text-amber-700" : v === "HANDED_OVER" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}`}>{String(v).replace("_", " ")}</span>); } },
-                { key: "id", header: "Actions", render: (v, row) => (
-                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                    <Link href={`/real-estate/units/${v}`} className="p-1.5 rounded-lg bg-green-50 text-green-600"><Eye className="w-3.5 h-3.5" /></Link>
-                    <button onClick={() => openEdit(row as unknown as UnitRow)} className="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
-                    <button onClick={() => handleDelete(v as string)} className="p-1.5 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
-                  </div>
-                )},
-              ]}
-            />
           )}
-        </CardContent>
-      </Card>
+          <button disabled={!projects.length || (!!projectId && !project)}
+            onClick={() => { setForm({ ...defaultForm, projectId }); setShowModal(true); }}
+            className="flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-brand-action px-4 font-semibold text-white hover:bg-brand-ink disabled:opacity-50">
+            <Plus size={16} /> Add Unit
+          </button>
+        </div>
+        {loading ? (
+          <div className={styles.empty}><Loader2 className="animate-spin text-brand-action" /></div>
+        ) : failed ? (
+          <div className={styles.empty} role="alert">Could not load data. <button onClick={refresh}>Retry</button></div>
+        ) : !projectId ? (
+          <div className={styles.grid}>
+            {visibleProjects.map(item => (
+              <Link key={item.id} href={{ pathname: "/real-estate/units", query: { projectId: item.id } }}
+                className={styles.card} data-status={item.status}>
+                <div className={styles.identity}>
+                  <div className={styles.facade} aria-hidden="true"><i /><i /><i /></div>
+                  <div className={styles.meta}>
+                    <span className="inline-flex items-center rounded-full bg-white px-2 py-1 font-semibold">
+                      {PROJECT_STATUS_LABELS[item.status.toLowerCase()] ?? item.status}
+                    </span>
+                    {item.type}
+                  </div>
+                  <h2>{item.name}</h2>
+                  {item.location && <p><MapPin size={14} />{item.location}</p>}
+                </div>
+                <div className="flex items-center justify-between gap-2 px-5 py-4">
+                  <span>{item._count && `${item._count.propertyUnits} units`}</span>
+                  <span className="flex items-center gap-2 font-semibold text-brand-action">View units <ArrowRight size={16} /></span>
+                </div>
+              </Link>
+            ))}
+            {!visibleProjects.length && <p className={styles.empty}>{query ? "No matching projects" : "No projects yet"}</p>}
+          </div>
+        ) : !project ? (
+          <p className={styles.empty}>Project not found</p>
+        ) : (
+          <div className={styles.grid}>
+            {visibleUnits.map(unit => {
+              const sale = unit.sales?.[0];
+              const buyer = sale || unit.bookings?.[0];
+              const status = unit.effectiveStatus || unit.status;
+              const listPrice = unit.listPrice ?? unit.price;
+              const salePrice = unit.salePrice ?? sale?.saleAmount;
+              return (
+                <article key={unit.id} className={styles.card}>
+                  <button className="flex flex-1 cursor-pointer flex-col gap-4 p-5 text-left" onClick={() => setSelectedFlat(unit.id)}>
+                    <span className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <strong className="text-xl tracking-tight">{unit.type} {unit.unitNo}</strong>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status === "AVAILABLE" ? "bg-green-50 text-green-700" : status === "BOOKED" ? "bg-amber-50 text-amber-800" : "bg-blue-50 text-brand-action"}`}>
+                        {status.replace("_", " ")}
+                      </span>
+                    </span>
+                    <span className="text-xs text-gray-600">
+                      {[unit.size && `${unit.size} ${unit.sizeUnit || ""}`, unit.floor && `Floor ${unit.floor}`, unit.block?.name, unit.road?.name, unit.facing].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="flex w-full flex-wrap justify-between gap-3 border-t border-gray-100 pt-3">
+                      <span>List price<strong className="block">{formatCurrency(listPrice)}</strong></span>
+                      {salePrice != null && <span>Sale price<strong className="block">{formatCurrency(salePrice)}</strong></span>}
+                    </span>
+                    {buyer && <span>{buyer.customerName}<span className="block text-xs text-gray-500">{buyer.customerPhone}</span></span>}
+                    {sale && <span className={sale.dueAmount > 0 ? "text-red-700" : "text-green-700"}>Due {formatCurrency(sale.dueAmount)}</span>}
+                  </button>
+                  <footer className={styles.actions}>
+                    <Link href={`/real-estate/units/${unit.id}`}><Eye size={16} /> Full details</Link>
+                    <button aria-label={`Edit ${unit.unitNo}`} onClick={() => openEdit(unit)}><Pencil size={16} /></button>
+                    <button aria-label={`Delete ${unit.unitNo}`} onClick={() => handleDelete(unit.id)}><Trash2 size={16} /></button>
+                  </footer>
+                </article>
+              );
+            })}
+            {!visibleUnits.length && <p className={styles.empty}>{units.length ? "No matching units" : "No units in this project yet"}</p>}
+          </div>
+        )}
+      </div>
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl mx-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl mx-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-base font-semibold text-gray-900">{editId ? "Edit Unit" : "Add Unit"}</h3>
               <button onClick={closeModal}><X className="w-5 h-5 text-gray-400" /></button>
@@ -245,7 +329,7 @@ export default function RealEstateUnitsPage() {
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="px-4 py-2 text-sm border border-gray-200 rounded-lg">Cancel</button>
-                <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-amber-500 text-white rounded-lg">
+                <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-brand-action text-white rounded-lg">
                   {saving && <Loader2 className="w-3.5 h-3.5 inline animate-spin mr-2" />}{editId ? "Update" : "Create"}
                 </button>
               </div>
@@ -253,7 +337,7 @@ export default function RealEstateUnitsPage() {
           </div>
         </div>
       )}
-    <FlatDetailModal unitId={selectedFlat} onChanged={fetchUnits} onClose={() => setSelectedFlat(null)} />
+    <FlatDetailModal unitId={selectedFlat} onChanged={refresh} onClose={() => setSelectedFlat(null)} />
     </MainLayout>
   );
 }
