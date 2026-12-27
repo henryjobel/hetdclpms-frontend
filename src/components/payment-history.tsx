@@ -75,12 +75,12 @@ export function ScheduleAmount({ row }: { row: AdjustedInstallment }) {
   const { amount, carriedIn = 0, carriedOut = 0, carriedToDate } = row;
   if (!carriedIn && !carriedOut) return <>{formatCurrency(amount)}</>;
   return (
-    <div className="min-w-36 text-xs">
-      <b>{formatCurrency(amount)}</b>
-      <p className="text-slate-500">Original {formatCurrency(amount - carriedIn + carriedOut)}</p>
-      {carriedIn > 0 && <p className="text-brand-action">+ {formatCurrency(carriedIn)} carried in</p>}
-      {carriedOut > 0 && <p className="text-brand-action">Moved {formatCurrency(carriedOut)}
-        {carriedToDate && " to " + localDay(carriedToDate)}</p>}
+    <div className="min-w-40 space-y-1 rounded-lg bg-blue-50 p-2 text-xs tabular-nums">
+      <p className="text-slate-600">Regular {formatCurrency(amount - carriedIn + carriedOut)}</p>
+      {carriedIn > 0 && <p className="text-brand-action">+ {formatCurrency(carriedIn)} carried forward</p>}
+      {carriedOut > 0 && <p className="text-brand-action">− {formatCurrency(carriedOut)} moved
+        {carriedToDate && " to " + new Date(carriedToDate).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}</p>}
+      <p className="border-t border-blue-200 pt-1 font-semibold text-brand-ink">Adjusted total {formatCurrency(amount)}</p>
     </div>
   );
 }

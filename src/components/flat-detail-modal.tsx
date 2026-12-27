@@ -17,6 +17,56 @@ const statusCls = (s: string) =>
   s === "AVAILABLE" ? "bg-green-50 text-green-700" : s === "BOOKED" ? "bg-amber-50 text-amber-700"
   : s === "HANDED_OVER" ? "bg-purple-50 text-purple-700" : s === "HOLD" ? "bg-gray-100 text-gray-600" : "bg-blue-50 text-blue-700";
 
+interface InstallmentBalance {
+  dueDate: string;
+  amount: number;
+  paidAmount: number;
+  carriedIn?: number;
+  label?: string;
+}
+
+function InstallmentBreakdown({ row, from, moving = 0 }: {
+  row: InstallmentBalance;
+  from?: string;
+  moving?: number;
+}) {
+  const previous = row.carriedIn ?? 0;
+  const total = Math.round((row.amount + moving - row.paidAmount) * 100) / 100;
+  return (
+    <section aria-label="Installment breakdown" className="mb-3 overflow-hidden rounded-xl border border-blue-200 bg-white text-sm tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-1 bg-blue-50 px-4 py-3 text-brand-ink">
+        <b>{moving ? "After confirmation" : "Updated installment"}{row.label && ` / ${row.label}`}</b>
+        <span className="font-semibold">Due {fmtDate(row.dueDate)}</span>
+      </div>
+      <dl className="space-y-2 px-4 py-3 text-gray-700">
+        <div className="flex flex-wrap justify-between gap-1">
+          <dt>Regular installment</dt><dd>{formatCurrency(row.amount - previous)}</dd>
+        </div>
+        {previous > 0 && (
+          <div className="flex flex-wrap justify-between gap-1 text-brand-action">
+            <dt>Carried forward{!moving && from ? ` from ${fmtDate(from)}` : ""}</dt>
+            <dd>+ {formatCurrency(previous)}</dd>
+          </div>
+        )}
+        {moving > 0 && (
+          <div className="flex flex-wrap justify-between gap-1 text-brand-action">
+            <dt>Moving from {fmtDate(from)}</dt><dd>+ {formatCurrency(moving)}</dd>
+          </div>
+        )}
+        {row.paidAmount > 0 && (
+          <div className="flex flex-wrap justify-between gap-1">
+            <dt>Already paid</dt><dd>- {formatCurrency(row.paidAmount)}</dd>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-1 border-t border-gray-200 pt-2 font-semibold text-brand-ink">
+          <dt>Amount due on {fmtDate(row.dueDate)}</dt>
+          <dd className="text-lg">{formatCurrency(total)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 interface FlatDetailProps {
   unitId: string | null;
   onClose: () => void;
@@ -180,7 +230,10 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
     } finally {
       setSaving(false);
     }
-    showToast(mode === "buyer" ? "Buyer details updated" : "Payment recorded", "success");
+    const paymentMessage = carry && target
+      ? `Payment recorded. ${formatCurrency(balance)} moved to ${fmtDate(target.dueDate)}.`
+      : "Payment recorded";
+    showToast(mode === "buyer" ? "Buyer details updated" : paymentMessage, "success");
     setMode(null);
     setRevision(value => value + 1);
     onChanged?.();
@@ -299,6 +352,12 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                     </button>
                   )}
                 </div>
+                {!mode && rows.filter(row => row.carriedIn > 0 && row.remaining > 0).map(row => {
+                  const sources = rows.filter(item => item.carriedToDate &&
+                    new Date(item.carriedToDate).getTime() === new Date(row.dueDate).getTime());
+                  return <InstallmentBreakdown key={row.id} row={row}
+                    from={sources.length === 1 ? sources[0].dueDate : undefined} />;
+                })}
                 {advanceCount > 0 && !mode && (
                   <div className="mb-3 max-h-52 overflow-y-auto rounded-xl bg-green-50 px-4 py-3 text-green-800">
                     <b>Advance payments</b>
@@ -358,20 +417,21 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                           <input type="checkbox" checked={carry} disabled={saving}
                             className="mt-0.5 size-4 shrink-0 accent-brand-action"
                             onChange={event => setCarry(event.target.checked)} />
-                          Move {formatCurrency(balance)} to the next installment
+                          Add {formatCurrency(balance)} to the installment due {fmtDate(target.dueDate)}
                         </label>
                         {carry ? (
-                          <div className="mt-3 space-y-1 text-sm">
-                            <p>Due {fmtDate(target.dueDate)}</p>
-                            <p>{formatCurrency(target.remaining)} + {formatCurrency(balance)} carried forward</p>
-                            <p className="font-semibold text-green-800">Next payment: {formatCurrency(target.remaining + balance)}</p>
+                          <div className="mt-3" aria-live="polite">
+                            <InstallmentBreakdown row={target} from={source.dueDate} moving={balance} />
                           </div>
                         ) : (
-                          <p className="mt-1 pl-6 text-xs text-gray-600">{formatCurrency(balance)} stays due on {fmtDate(source.dueDate)}.</p>
+                          <p className="mt-2 pl-6 text-xs text-gray-600">
+                            {formatCurrency(balance)} stays due on {fmtDate(source.dueDate)}.
+                            {" "}Select this option to increase the next payment from {formatCurrency(target.remaining)} to {formatCurrency(target.remaining + balance)}.
+                          </p>
                         )}
                       </div>
                     )}
-                    {validAmount && <p className="border-t border-blue-200 pt-2">Balance after payment <b>{formatCurrency(due - amount)}</b></p>}
+                    {validAmount && <p className="border-t border-blue-200 pt-2 text-xs text-gray-600">Total sale balance after payment <b>{formatCurrency(due - amount)}</b></p>}
                     {controls(!validAmount || !received || received > localDay())}
                   </form>
                 )}
@@ -396,7 +456,6 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                 )}
                 <div className="flex flex-wrap gap-x-6 gap-y-1 mt-2 text-gray-600">
                   <p>Next Installment: <b>{next ? `${fmtDate(next.dueDate)} (${formatCurrency(next.remaining)})` : ps.nextDueDate ? `${fmtDate(ps.nextDueDate)}${ps.nextDueAmount ? ` (${formatCurrency(num(ps.nextDueAmount))})` : ""}` : "—"}</b></p>
-                  {next?.carriedIn > 0 && <p className="w-full rounded-lg bg-blue-50 p-3 text-brand-action">Includes {formatCurrency(next.carriedIn)} carried forward from earlier installments.</p>}
                   <p>Last Payment: <b>{fmtDate(ps.lastPaymentDate)}</b></p>
                   {data.description && <p className="text-gray-500">{data.description}</p>}
                 </div>
