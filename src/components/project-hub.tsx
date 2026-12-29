@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScheduleAmount, PaymentHistory, hasAdvance } from "./payment-history";
+import { installmentDaysLate, ScheduleAmount, PaymentHistory, hasAdvance } from "./payment-history";
 import ProjectOverview from "@/components/project-overview";
 import FlatDetailModal from "@/components/flat-detail-modal";
 import MaterialChoices, { matCost, matCustomer, matItem, matChoice, matNote, matStatus, matUnitNo } from "@/components/material-choices";
@@ -60,10 +60,8 @@ function flattenInstallments(raw: any, units: any[]): any[] {
   return out.map((r) => {
     const amount = num(r.amount), paid = num(r.paidAmount ?? r.paid);
     const remaining = r.remaining != null ? num(r.remaining) : Math.max(amount - paid, 0);
-    const due = r.dueDate ? new Date(r.dueDate) : null;
-    const overdue = r.overdue === true || (remaining > 0 && due != null && due < new Date() && String(r.status || "").toLowerCase() !== "paid");
-    return { ...r, amount, paidAmount: paid, remaining, overdue,
-      daysOverdue: r.daysOverdue ?? (overdue && due ? Math.floor((Date.now() - +due) / 86400000) : 0) };
+    const daysOverdue = installmentDaysLate(r.dueDate, remaining);
+    return { ...r, amount, paidAmount: paid, remaining, overdue: daysOverdue > 0, daysOverdue };
   }).sort((a, b) => +new Date(a.dueDate || 0) - +new Date(b.dueDate || 0));
 }
 
@@ -96,6 +94,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
   const [kistiFilter, setKistiFilter] = useState("all");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [collectRow, setCollectRow] = useState<{ unitId: string; id: string } | null>(null);
+  const [newSaleUnit, setNewSaleUnit] = useState<string | null>(null);
   const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
   const [showFlatForm, setShowFlatForm] = useState(false);
   const emptyFlat = { unitNo: "", type: "FLAT", floor: "", size: "", sizeUnit: "SFT", facing: "", price: "", status: "AVAILABLE", description: "" };
@@ -163,8 +162,9 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     finally { setBusy(false); }
   }
 
-  async function submitFlat(e: React.FormEvent) {
+  async function submitFlat(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const setupSale = new FormData(e.currentTarget).has("setupSale");
     const price = parseFloat(flatForm.price);
     if (!flatForm.unitNo.trim()) { showToast("Please enter the flat / unit number", "error"); return; }
     if (units.some((u) => String(u.unitNo || "").toLowerCase() === flatForm.unitNo.trim().toLowerCase())) {
@@ -173,12 +173,13 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
     if (!Number.isFinite(price) || price < 0) { showToast("Please enter a valid price (0 or more)", "error"); return; }
     setBusy(true);
     try {
-      await realEstateApi.createUnit({
+      const created = await realEstateApi.createUnit({
         projectId, unitNo: flatForm.unitNo.trim(), type: flatForm.type, status: flatForm.status,
         floor: flatForm.floor || undefined, facing: flatForm.facing || undefined,
         size: flatForm.size ? parseFloat(flatForm.size) : undefined, sizeUnit: flatForm.sizeUnit || undefined,
         price, description: flatForm.description || undefined,
       });
+      if (setupSale) setNewSaleUnit(created.data.data.id);
       showToast("Flat added", "success");
       setFlatForm(emptyFlat); setShowFlatForm(false);
       await load();
@@ -342,6 +343,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
       <div className="space-y-4">
         {header}{banner}
         <FlatDetailModal unitId={selectedFlat} onChanged={load} onClose={() => setSelectedFlat(null)} />
+        {newSaleUnit && <FlatDetailModal key={newSaleUnit} unitId={newSaleUnit} openSaleEditor onChanged={load} onClose={() => setNewSaleUnit(null)} />}
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -389,6 +391,7 @@ export default function ProjectHub({ projectId, section, onNavigate }: { project
                     <input value={flatForm.description} onChange={(e) => setFlatForm({ ...flatForm, description: e.target.value })} className={inp} placeholder="3 bed, 2 bath…" /></div>
                 </div>
                 <div className="flex gap-2 mt-4">
+                  {flatForm.status === "AVAILABLE" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="setupSale" /> Add down payment and installments after saving</label>}
                   <button disabled={busy} className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-sm font-bold rounded-lg">
                     {busy && <Loader2 className="w-4 h-4 animate-spin" />} Save Flat
                   </button>

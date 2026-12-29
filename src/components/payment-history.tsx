@@ -8,6 +8,11 @@ export function localDay(date: string | Date = new Date()) {
   return calendar.format(new Date(date));
 }
 
+export function installmentDaysLate(due: string, remaining: number) {
+  if (!due || remaining <= 0) return 0;
+  return Math.max(0, (Date.parse(localDay()) - Date.parse(localDay(due))) / 86400000);
+}
+
 export function paymentTiming(received: string, due: string) {
   const days = Math.round((Date.parse(localDay(due)) - Date.parse(localDay(received))) / 86400000);
   if (!days) return "On time";

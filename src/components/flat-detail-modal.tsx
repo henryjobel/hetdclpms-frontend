@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ScheduleAmount, PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
+import FlatSaleEditor from "./flat-sale-editor";
+import { installmentDaysLate, ScheduleAmount, PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
 import Link from "next/link";
 import { realEstateApi } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
@@ -72,11 +73,12 @@ interface FlatDetailProps {
   onClose: () => void;
   onChanged?: () => void;
   initialScheduleId?: string;
+  openSaleEditor?: boolean;
 }
 
-export default function FlatDetailModal({ unitId, onClose, onChanged, initialScheduleId }: FlatDetailProps) {
+export default function FlatDetailModal({ unitId, onClose, onChanged, initialScheduleId, openSaleEditor }: FlatDetailProps) {
   const [revision, setRevision] = useState(0);
-  const [mode, setMode] = useState<"buyer" | "payment" | null>(null);
+  const [mode, setMode] = useState<"buyer" | "payment" | "sale" | null>(null);
   const [contact, setContact] = useState({ customerName: "", customerPhone: "", customerAddress: "" });
   const [received, setReceived] = useState("");
   const [carry, setCarry] = useState(false);
@@ -112,6 +114,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
         }
         if (!alive) return;
         setSchedule(sched);
+        if (openSaleEditor && revision === 0) setMode("sale");
         if (initialScheduleId && revision === 0 && sale && sched.some(row =>
           row.id === initialScheduleId && num(row.amount) > num(row.paidAmount))) {
           setReceived(localDay());
@@ -123,7 +126,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
       } finally { if (alive) setLoading(false); }
     })();
     return () => { alive = false; };
-  }, [unitId, revision, initialScheduleId]);
+  }, [unitId, revision, initialScheduleId, openSaleEditor]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !saving) onClose(); };
@@ -149,11 +152,9 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
   const due = ps.due != null ? num(ps.due) : sale ? num(sale.dueAmount ?? sale.due) : Math.max(total - paid, 0);
   const rows = schedule.map((r) => {
     const amount = num(r.amount), paidAmt = num(r.paidAmount ?? r.paid);
-    const remaining = r.remaining != null ? num(r.remaining) : Math.max(amount - paidAmt, 0);
-    const dueDate = r.dueDate ? new Date(r.dueDate) : null;
-    const overdue = r.overdue === true || (remaining > 0 && dueDate != null && dueDate < new Date() && String(r.status || "").toLowerCase() !== "paid");
-    return { ...r, amount, paidAmount: paidAmt, remaining, overdue,
-      daysOverdue: r.daysOverdue ?? (overdue && dueDate ? Math.floor((Date.now() - +dueDate) / 86400000) : 0) };
+    const remaining = Math.round((r.remaining != null ? num(r.remaining) : Math.max(amount - paidAmt, 0)) * 100) / 100;
+    const daysOverdue = installmentDaysLate(r.dueDate, remaining);
+    return { ...r, amount, paidAmount: paidAmt, remaining, overdue: daysOverdue > 0, daysOverdue };
   }).sort((a, b) => +new Date(a.dueDate || 0) - +new Date(b.dueDate || 0));
   const paidCount = rows.filter((r) => r.remaining <= 0).length;
   const overdueRows = rows.filter((r) => r.overdue);
@@ -189,7 +190,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
       if (row.remaining <= 0) continue;
       const applied = Math.min(row.remaining, left);
       allocations.push({ label: row.label || "Installment", dueDate: row.dueDate, applied });
-      left -= applied;
+      left = Math.round((left - applied) * 100) / 100;
     }
     if (left > 0.005) allocations.push({ label: "Sale balance outside schedule", applied: left });
   }
@@ -276,8 +277,23 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
         <div className="px-5 py-4 space-y-5 text-sm max-h-[calc(100vh-140px)] overflow-y-auto">
           {loading && <div className="flex justify-center py-14"><Loader2 className="w-6 h-6 animate-spin text-amber-500" /></div>}
           {!loading && error && <p className="text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">{error}</p>}
-          {!loading && data && (
+          {!loading && data && mode === "sale" && (
+            <FlatSaleEditor unitId={unitId} projectId={data.projectId ?? data.project?.id}
+              sale={sale} booking={booking} listPrice={listPrice} rows={rows}
+              planVersion={data.installment?.updatedAt ?? null} saving={saving} setSaving={setSaving}
+              onCancel={() => setMode(null)} onSaved={() => {
+                setMode(null); setRevision(v => v + 1); onChanged?.();
+              }} />
+          )}
+          {!loading && data && mode !== "sale" && (
             <>
+              {!mode && (sale || booking || status === "AVAILABLE") && (
+                <button onClick={() => setMode("sale")} className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-action px-4 py-3 font-semibold text-white hover:bg-brand-ink">
+                  {sale ? <Pencil size={16}/> : <Plus size={16}/>}
+                  {sale ? (due && !rows.length ? "Set up installments" : "Edit sale & installments") :
+                    booking ? "Convert booking to sale" : "Sell unit & set installments"}
+                </button>
+              )}
               <div>
                 <p className="font-bold text-gray-800 mb-2">{sale ? "Sold To (Buyer)" : booking ? "Booked By (Buyer)" : "Buyer"}</p>
                 {buyer ? (
@@ -483,7 +499,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                       ))}</tbody>
                     </table>
                   </div>
-                ) : <p className="text-gray-500">{sale ? "No installment schedule. Enter an installment count at sale time and the schedule will be created automatically." : "The installment schedule will appear here once the flat is sold."}</p>}
+                ) : <p className="text-gray-500">{sale ? (due ? "Use Set up installments above to schedule the balance." : "Fully paid. No installments due.") : "The installment schedule will appear here once the flat is sold."}</p>}
               </div>
 
               {materials.length > 0 && (

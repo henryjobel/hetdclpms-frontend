@@ -270,6 +270,7 @@ export const realEstateApi = {
   createSale: (data: unknown) => api.post("/api/real-estate/sales", data),
   updateSale: (id: string, data: unknown) => api.put(`/api/real-estate/sales/${id}`, data),
   deleteSale: (id: string) => api.delete(`/api/real-estate/sales/${id}`),
+  updateSalePlan: (id: string, data: unknown) => api.put(`/api/real-estate/sales/${id}/installment-plan`, data),
   createSaleInstallmentPlan: (id: string, data: unknown) => api.post(`/api/real-estate/sales/${id}/installment-plan`, data),
   getSaleInstallmentPlan: (id: string) => api.get(`/api/real-estate/sales/${id}/installment-plan`),
   // Project hub (2026-12-24): one call for flats/customers/installments/materials

@@ -76,6 +76,7 @@ function UnitList({ projectId }: { projectId: string }) {
   const [failed, setFailed] = useState(false);
   const [filterStatus, setFilterStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [newSaleUnit, setNewSaleUnit] = useState<string | null>(null);
   const [selectedFlat, setSelectedFlat] = useState<string | null>(null);
 
   const refresh = () => setRevision(value => value + 1);
@@ -136,8 +137,9 @@ function UnitList({ projectId }: { projectId: string }) {
     setShowModal(true);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const setupSale = new FormData(e.currentTarget).has("setupSale");
     setSaving(true);
     // Explicit payload: projectId must be sent on edit too, and
     // block/road/facing/description are preserved instead of wiped.
@@ -157,7 +159,10 @@ function UnitList({ projectId }: { projectId: string }) {
     };
     try {
       if (editId) await realEstateApi.updateUnit(editId, payload);
-      else await realEstateApi.createUnit(payload);
+      else {
+        const created = await realEstateApi.createUnit(payload);
+        if (setupSale) setNewSaleUnit(created.data.data.id);
+      }
       closeModal();
       refresh();
     } catch (err: unknown) {
@@ -329,6 +334,7 @@ function UnitList({ projectId }: { projectId: string }) {
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="px-4 py-2 text-sm border border-gray-200 rounded-lg">Cancel</button>
+                {!editId && form.status === "AVAILABLE" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="setupSale" /> Add down payment and installments after saving</label>}
                 <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-brand-action text-white rounded-lg">
                   {saving && <Loader2 className="w-3.5 h-3.5 inline animate-spin mr-2" />}{editId ? "Update" : "Create"}
                 </button>
@@ -337,6 +343,7 @@ function UnitList({ projectId }: { projectId: string }) {
           </div>
         </div>
       )}
+    {newSaleUnit && <FlatDetailModal key={newSaleUnit} unitId={newSaleUnit} openSaleEditor onChanged={refresh} onClose={() => setNewSaleUnit(null)} />}
     <FlatDetailModal unitId={selectedFlat} onChanged={refresh} onClose={() => setSelectedFlat(null)} />
     </MainLayout>
   );

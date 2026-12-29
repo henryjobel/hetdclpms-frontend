@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ScheduleAmount, PaymentHistory } from "@/components/payment-history";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import FlatSaleEditor from "@/components/flat-sale-editor";
 import MaterialChoices from "@/components/material-choices";
 import { realEstateApi } from "@/lib/api";
 import { confirmAction, showToast } from "@/lib/feedback";
@@ -23,6 +24,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
   const [materials, setMaterials] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [collectAmt, setCollectAmt] = useState("");
+  const [editingPlan, setEditingPlan] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -88,6 +90,16 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
         {projectId && <Link href={`/projects/${projectId}`} className="inline-flex items-center gap-1 text-sm text-amber-600 hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Project</Link>}
         <Link href="/real-estate/units" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:underline"><ArrowLeft className="w-4 h-4" /> Back to Units</Link>
       </div>
+      {editingPlan ? <Card className="mb-4"><CardContent className="p-4">
+        <FlatSaleEditor unitId={id} projectId={projectId} listPrice={Number(data.listPrice ?? data.price)}
+          sale={sale} booking={data.booking || bookings.find(b => b.status === "ACTIVE")} rows={schedule}
+          planVersion={data.installment?.updatedAt ?? null} saving={busy} setSaving={setBusy}
+          onCancel={() => setEditingPlan(false)} onSaved={() => { setEditingPlan(false); void load(); }} />
+      </CardContent></Card> : (sale || buyer || data.booking || effStatus === "AVAILABLE") && (
+        <button onClick={() => setEditingPlan(true)} className="mb-4 rounded-lg bg-brand-action px-4 py-2 font-semibold text-white">
+          {sale ? "Edit down payment and installments" : "Sell unit and set installments"}
+        </button>
+      )}
       <div className="grid md:grid-cols-3 gap-4 mb-4">
         <Card><CardHeader><CardTitle>Flat Info</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
           <p>Size: {data.size ? `${data.size} ${data.sizeUnit || ""}` : "—"}</p>
