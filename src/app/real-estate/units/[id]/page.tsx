@@ -25,6 +25,8 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
   const [materials, setMaterials] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [collectAmt, setCollectAmt] = useState("");
+  const [editingBuyer, setEditingBuyer] = useState(false);
+  const [buyerError, setBuyerError] = useState("");
   const [editingInfo, setEditingInfo] = useState(false);
   const [editingPlan, setEditingPlan] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -81,10 +83,36 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
     || (Array.isArray(data.sales) ? data.sales.find((x: any) => x.status !== "CANCELLED") : null) || null;
   const effStatus = data.effectiveStatus || data.status;
   const bookings: any[] = Array.isArray(data.bookings) ? data.bookings : [];
-  const buyer = sale || bookings.find((b) => b.status === "ACTIVE");
+  const buyer = sale || data.booking || bookings.find((b) => b.status === "ACTIVE");
   const ps = data.paymentSummary;
   const schedule: any[] = data.installment?.schedule || [];
   const projectId = data.projectId || data.project?.id;
+
+  async function saveBuyer(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!buyer?.id || busy) return;
+    const fields = new FormData(event.currentTarget);
+    const contact = {
+      customerName: String(fields.get("customerName") ?? "").trim(),
+      customerPhone: String(fields.get("customerPhone") ?? "").trim(),
+      customerAddress: String(fields.get("customerAddress") ?? "").trim(),
+    };
+    if (Object.values(contact).some(value => !value)) {
+      setBuyerError("Enter a name, phone number and address.");
+      return;
+    }
+    setBusy(true);
+    setBuyerError("");
+    try {
+      if (sale) await realEstateApi.updateSale(sale.id, contact);
+      else await realEstateApi.updateBooking(buyer.id, contact);
+      await load();
+      setEditingBuyer(false);
+      showToast("Buyer info updated", "success");
+    } catch (err) {
+      setBuyerError(errMsg(err, "Could not save buyer info."));
+    } finally { setBusy(false); }
+  }
 
   return (
     <MainLayout title={`Flat ${data.unitNo}`} subtitle={`${data.project?.name || ""} · ${data.type || "FLAT"} · ${String(effStatus || "").replace("_", " ")}`}>
@@ -124,8 +152,32 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
           </div>
           </>}
         </CardContent></Card>
-        <Card><CardHeader><CardTitle>Buyer</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
-          {buyer ? <>
+        <Card><CardHeader className="flex items-center justify-between gap-2"><CardTitle>Buyer</CardTitle>
+          {buyer?.id && !editingBuyer && <button aria-label="Edit buyer info" disabled={busy}
+            onClick={() => { setBuyerError(""); setEditingBuyer(true); }}
+            className="rounded-lg border px-3 py-1.5 text-sm font-semibold text-brand-action">Edit</button>}
+        </CardHeader><CardContent className="text-sm space-y-1">
+          {editingBuyer && buyer ? <form key={buyer.id} onSubmit={saveBuyer}>
+            <fieldset disabled={busy} className="space-y-3">
+              <label className="block">Buyer name
+                <input autoFocus required maxLength={200} name="customerName" defaultValue={buyer.customerName}
+                  className="mt-1 block w-full rounded-lg border px-3 py-2" />
+              </label>
+              <label className="block">Phone number
+                <input required type="tel" maxLength={50} name="customerPhone" defaultValue={buyer.customerPhone ?? ""}
+                  className="mt-1 block w-full rounded-lg border px-3 py-2" />
+              </label>
+              <label className="block">Address
+                <textarea required rows={2} maxLength={500} name="customerAddress" defaultValue={buyer.customerAddress ?? ""}
+                  className="mt-1 block w-full rounded-lg border px-3 py-2" />
+              </label>
+              {buyerError && <p role="alert" className="text-red-700">{buyerError}</p>}
+              <div className="flex gap-3">
+                <button className="rounded-lg bg-brand-action px-3 py-2 font-semibold text-white">{busy ? "Saving?" : "Save changes"}</button>
+                <button type="button" onClick={() => setEditingBuyer(false)}>Cancel</button>
+              </div>
+            </fieldset>
+          </form> : buyer ? <>
             <p className="font-medium">{buyer.customerName}</p>
             {buyer.customerPhone && <a href={`tel:${buyer.customerPhone}`} className="inline-flex items-center gap-1 text-amber-600 hover:underline"><Phone className="w-3.5 h-3.5" /> {buyer.customerPhone}</a>}
             <p>{sale?.customerAddress || buyer.customerAddress || ""}</p>
