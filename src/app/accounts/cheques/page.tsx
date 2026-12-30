@@ -1,4 +1,5 @@
 "use client";
+import BankNameInput from "@/components/bank-name-input";
 import { useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,11 +7,13 @@ import { DataTable } from "@/components/ui/data-table";
 import { StatCard } from "@/components/ui/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { accountsApi } from "@/lib/api";
-import { confirmAction } from "@/lib/feedback";
+import { localDay } from "@/components/payment-history";
+import { confirmAction, showToast } from "@/lib/feedback";
 import { CreditCard, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 interface BankAccount {
+  type: string;
   id: string;
   name: string;
   bankName: string;
@@ -18,9 +21,12 @@ interface BankAccount {
 }
 
 interface ChequeRow {
+  installmentId?: string;
   id: string;
+  issuingBank?: string;
   chequeNo: string;
-  bankAccountId: string;
+  bankAccountId?: string | null;
+  receivedAs?: "CASH" | "BANK";
   type: string;
   status: string;
   payeeName: string;
@@ -29,10 +35,12 @@ interface ChequeRow {
   chequeDate: string;
   clearedDate?: string;
   remarks?: string;
-  bankAccount: { name: string; bankName: string; accountNo: string };
+  bankAccount?: { name: string; bankName: string; accountNo: string };
 }
 
 const defaultForm = {
+  issuingBank: "",
+  chequeNo: "",
   bankAccountId: "",
   type: "ISSUED",
   status: "PENDING",
@@ -51,6 +59,10 @@ export default function ChequesPage() {
   const [showModal, setShowModal] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(defaultForm);
+  const [clearing, setClearing] = useState<ChequeRow | null>(null);
+  const [method, setMethod] = useState<"CASH" | "BANK" | "">("");
+  const [destination, setDestination] = useState("");
+  const [receivedDate, setReceivedDate] = useState(localDay());
   const [saving, setSaving] = useState(false);
 
   async function fetchAll() {
@@ -77,7 +89,9 @@ export default function ChequesPage() {
   function openEdit(row: ChequeRow) {
     setEditId(row.id);
     setForm({
-      bankAccountId: row.bankAccountId,
+      issuingBank: row.issuingBank ?? "",
+      chequeNo: row.chequeNo,
+      bankAccountId: row.bankAccountId ?? "",
       type: row.type,
       status: row.status,
       payeeName: row.payeeName,
@@ -110,6 +124,33 @@ export default function ChequesPage() {
     }
   }
 
+  async function markCheque(row: ChequeRow, status: string) {
+    if (saving) return;
+    if (status !== "CLEARED" && !await confirmAction("Mark cheque #" + row.chequeNo + " (" + formatCurrency(row.amount) + ") as " + status.toLowerCase() + "?")) return;
+    setSaving(true);
+    try {
+      await accountsApi.changeInstallmentCheque(row.id, status === "CLEARED"
+        ? { status, receivedAs: method, bankAccountId: destination || null, clearedDate: receivedDate }
+        : { status });
+      setClearing(null);
+      await fetchAll();
+      showToast(status === "CLEARED" ? "Cheque cleared and installment balance updated" : "Cheque status updated", "success");
+    } catch (err) {
+      showToast((err as { response?: { data?: { error?: string } } }).response?.data?.error || "Could not update cheque", "error");
+    } finally { setSaving(false); }
+  }
+
+  const destinations = accounts.filter(a => (a.type.toLowerCase() === "cash") === (method === "CASH"));
+  function openClearance(row: ChequeRow) {
+    setMethod("");
+    setDestination("");
+    setReceivedDate(localDay());
+    setClearing(row);
+  }
+
+  const upcoming = rows.filter(r => r.installmentId && ["PENDING", "DEPOSITED"].includes(r.status))
+    .sort((a,b) => a.chequeDate.localeCompare(b.chequeDate));
+
   async function handleDelete(id: string) {
     if (!(await confirmAction("Delete this cheque entry?"))) return;
     await accountsApi.deleteCheque(id);
@@ -125,6 +166,60 @@ export default function ChequesPage() {
         <StatCard title="Total Amount" value={formatCurrency(rows.reduce((sum, row) => sum + row.amount, 0))} icon={CreditCard} iconColor="text-purple-600" iconBg="bg-purple-50" />
       </div>
 
+      {clearing && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
+        <form role="dialog" aria-modal="true" aria-label="Clear cheque" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+          onSubmit={event => { event.preventDefault(); void markCheque(clearing, "CLEARED"); }}>
+          <fieldset disabled={saving} className="space-y-4 text-sm">
+            <h2 className="text-lg font-semibold">Clear cheque #{clearing.chequeNo}</h2>
+            <p>{clearing.payeeName} / {clearing.remarks} / <b>{formatCurrency(clearing.amount)}</b></p>
+            <label className="block">Date received
+              <input required className="mt-1 block w-full rounded-lg border p-2" type="date" min={localDay(clearing.chequeDate)} max={localDay()}
+                value={receivedDate} onChange={e => setReceivedDate(e.target.value)} />
+            </label>
+            <fieldset><legend className="mb-2 font-semibold">Where did you receive the money?</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(["CASH", "BANK"] as const).map(value => <label key={value} className={"flex cursor-pointer items-center gap-2 rounded-lg border p-3 " + (method === value ? "border-blue-500 bg-blue-50" : "")}>
+                  <input type="radio" name="receivedAs" required value={value} checked={method === value}
+                    onChange={() => { setMethod(value); setDestination(value === "BANK" ? clearing.bankAccountId || "" : ""); }} />
+                  {value === "CASH" ? "Cash" : "Bank account"}
+                </label>)}
+              </div>
+            </fieldset>
+            {method && <label className="block">{method === "CASH" ? "Cash account" : "Credited bank account"}
+              <select required={method === "BANK"} className="mt-1 block w-full rounded-lg border p-2" value={destination} onChange={e => setDestination(e.target.value)}>
+                <option value="">{method === "CASH" ? "Cash in hand" : "Select bank account"}</option>
+                {destinations.map(a => <option key={a.id} value={a.id}>{a.name} / {a.bankName} / {a.accountNo}</option>)}
+              </select>
+            </label>}
+            {method === "BANK" && !destinations.length && <p><a target="_blank" rel="noreferrer" className="underline" href="/accounts/bank-reconciliation">Add bank account</a> then <button type="button" className="underline" onClick={fetchAll}>refresh</button>.</p>}
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setClearing(null)}>Cancel</button>
+              <button disabled={!method || (method === "BANK" && !destination)} className="rounded-lg bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Confirm receipt</button>
+            </div>
+          </fieldset>
+        </form>
+      </div>}
+      {upcoming.length > 0 && <Card className="mb-5">
+        <CardHeader><CardTitle>Installment cheques to process ({upcoming.length})</CardTitle></CardHeader>
+        <CardContent className="max-h-96 divide-y overflow-y-auto">
+          {upcoming.map(r => {
+            const date = localDay(r.chequeDate);
+            const ready = date <= localDay();
+            return <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+              <div><b className={ready ? "text-amber-800" : "text-slate-600"}>{date} {ready && r.status === "PENDING" && " / Due for deposit"}</b>
+                <p>#{r.chequeNo} / {r.payeeName} / {r.remarks} / {r.issuingBank || "Unknown issuer"}{r.bankAccount && " / Planned: " + r.bankAccount.name}</p>
+                <p>{formatCurrency(r.amount)} / {r.status}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {r.status === "PENDING" && <button disabled={saving || !ready} onClick={() => markCheque(r,"DEPOSITED")} className="rounded-lg border px-3 py-2 disabled:opacity-40">Deposited</button>}
+                <button disabled={saving || !ready} onClick={() => openClearance(r)} className="rounded-lg bg-green-700 px-3 py-2 text-white disabled:opacity-40">Clear cheque</button>
+                <button disabled={saving} onClick={() => markCheque(r,"BOUNCED")} className="rounded-lg border px-3 py-2 text-red-700">Bounced</button>
+                <button disabled={saving} onClick={() => markCheque(r,"CANCELLED")} className="rounded-lg border px-3 py-2">Cancel</button>
+              </div>
+            </div>;
+          })}
+        </CardContent>
+      </Card>}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Cheque Register</CardTitle>
@@ -140,13 +235,16 @@ export default function ChequesPage() {
               data={rows as unknown as Record<string, unknown>[]}
               columns={[
                 { key: "chequeNo", header: "Cheque No" },
-                { key: "bankAccount", header: "Bank", render: (_v, row) => (row as unknown as ChequeRow).bankAccount.name },
+                { key: "receivedAs", header: "Received as", render: (v, row) => v ? String(v) : row.installmentId && row.status === "CLEARED" ? "BANK" : "-" },
+                { key: "clearedDate", header: "Cleared on", render: v => v ? localDay(String(v)) : "-" },
+                { key: "issuingBank", header: "Issuing bank", render: v => String(v || "-") },
+                { key: "bankAccount", header: "Our account", render: (_v, row) => (row as unknown as ChequeRow).bankAccount?.name || (row.receivedAs === "CASH" ? "Cash in hand" : "-") },
                 { key: "type", header: "Type" },
                 { key: "payeeName", header: "Payee" },
                 { key: "amount", header: "Amount", render: (v) => formatCurrency(v as number) },
                 { key: "chequeDate", header: "Cheque Date", render: (v) => formatDate(v as string) },
                 { key: "status", header: "Status", render: (v) => <Badge variant={v === "CLEARED" ? "success" : v === "BOUNCED" ? "danger" : "warning"}>{v as string}</Badge> },
-                { key: "id", header: "Actions", render: (v, row) => (
+                { key: "id", header: "Actions", render: (v, row) => row.installmentId ? <span className="text-xs">{String(row.remarks)}</span> : (
                   <div className="flex items-center gap-2">
                     <button onClick={() => openEdit(row as unknown as ChequeRow)} className="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
                     <button onClick={() => handleDelete(v as string)} className="p-1.5 rounded-lg bg-red-50 text-red-600"><Trash2 className="w-3.5 h-3.5" /></button>
@@ -166,6 +264,10 @@ export default function ChequesPage() {
               <button onClick={closeModal}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <label className="block text-sm">Issuing bank
+                <BankNameInput value={form.issuingBank} onChange={e => setForm({ ...form, issuingBank: e.target.value })} className="mt-1 block w-full rounded-lg border p-2" />
+              </label>
+              <label className="block text-sm">Cheque number<input required value={form.chequeNo} onChange={e => setForm({ ...form, chequeNo: e.target.value })} className="mt-1 block w-full rounded-lg border p-2" /></label>
               <select required value={form.bankAccountId} onChange={(e) => setForm({ ...form, bankAccountId: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">
                 <option value="">Select bank account</option>
                 {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} - {account.accountNo}</option>)}

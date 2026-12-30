@@ -23,6 +23,8 @@ interface Payment {
   amount: number;
   paidDate?: string;
   legacy?: boolean;
+  method?: string;
+  chequeNo?: string;
 }
 interface Schedule {
   dueDate: string;
@@ -49,11 +51,13 @@ export function PaymentHistory({ row, earlyOnly = false }: { row: Schedule; earl
       {entries.map((entry, index) => (
         <div key={index} className="space-y-0.5">
           <div className="font-semibold text-slate-800">{formatCurrency(entry.amount)}</div>
+          {entry.method && <div>{entry.chequeNo ? "Cheque #" + entry.chequeNo + (entry.method === "CASH" ? " / Cash" : " / Bank") : entry.method}</div>}
           {entry.legacy && <div className="text-slate-500">Previous total</div>}
           {entry.paidDate ? (
             <>
               <div className="text-slate-600">
-                {entry.legacy && "Last paid "}
+                {entry.method && <div>{entry.chequeNo ? "Cheque #" + entry.chequeNo + (entry.method === "CASH" ? " / Cash" : " / Bank") : entry.method}</div>}
+          {entry.legacy && "Last paid "}
                 {new Date(entry.paidDate).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka" })}
               </div>
               <span className={localDay(entry.paidDate) < localDay(row.dueDate)

@@ -1,4 +1,5 @@
 "use client";
+import InstallmentCheques from "@/components/installment-cheques";
 import { useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -230,10 +231,14 @@ export default function InstallmentsPage() {
 
       {collectTarget && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-base font-semibold text-gray-900">Collect Installment</h3>
               <button type="button" onClick={() => !collecting && setCollectTarget(null)}><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <div className="px-6">
+              <InstallmentCheques planId={collectTarget.inst.id} due={collectTarget.inst.totalAmount - collectTarget.inst.paid}
+                onSaved={() => { setCollectTarget(null); void fetchAll(); }} />
             </div>
             <form onSubmit={handleCollect} className="p-6 space-y-4">
               <p className="text-sm text-gray-600">
@@ -242,8 +247,8 @@ export default function InstallmentsPage() {
               </p>
               {collectError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{collectError}</p>}
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Collection Amount (৳) *</label>
-                <input type="number" min="1" max={collectTarget.remaining} step="any" required autoFocus
+                <label className="block text-xs font-medium text-gray-700 mb-1">Cash amount (৳) *</label>
+                <input type="number" min="0.01" max={collectTarget.remaining} step="0.01" required autoFocus
                   value={collectAmount} onChange={(e) => setCollectAmount(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500" />
               </div>
@@ -262,7 +267,7 @@ export default function InstallmentsPage() {
 
       {deleteId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[92dvh] overflow-y-auto p-6">
             <h3 className="text-base font-semibold text-gray-900 mb-2">Delete Installment Plan?</h3>
             <p className="text-sm text-gray-500 mb-6">This will remove the plan and all schedule entries. Cannot be undone.</p>
             <div className="flex justify-end gap-3">

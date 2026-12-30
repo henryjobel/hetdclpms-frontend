@@ -1,4 +1,5 @@
 "use client";
+import BankNameInput from "@/components/bank-name-input";
 import { useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -261,7 +262,7 @@ export default function BankReconciliationPage() {
             </div>
             <form onSubmit={handleBankSubmit} className="p-6 space-y-4">
               <input required placeholder="Account Name" value={bankForm.name} onChange={(e) => setBankForm({ ...bankForm, name: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
-              <input required placeholder="Bank Name" value={bankForm.bankName} onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+              <BankNameInput required aria-label="Bank name" value={bankForm.bankName} onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
               <input required placeholder="Account No" value={bankForm.accountNo} onChange={(e) => setBankForm({ ...bankForm, accountNo: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
               <div className="grid grid-cols-2 gap-3">
                 <select value={bankForm.type} onChange={(e) => setBankForm({ ...bankForm, type: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg">

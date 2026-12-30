@@ -1,4 +1,5 @@
 "use client";
+import InstallmentCheques from "@/components/installment-cheques";
 import { useEffect, useState } from "react";
 import FlatSaleEditor from "./flat-sale-editor";
 import { installmentDaysLate, ScheduleAmount, PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
@@ -218,7 +219,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
       } else {
         if (!sale?.id || !validAmount) return;
         await realEstateApi.collectSale(sale.id, {
-          amount, expectedPaidAmount: paid, paidDate: received,
+          amount, method: "CASH", expectedPaidAmount: paid, paidDate: received,
           scheduleId: carry && target ? source.id : scheduleId || undefined,
           carryForward: carry && target ? { targetId: target.id, balance, targetRemaining: target.remaining } : undefined,
         });
@@ -364,7 +365,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                   <h4 className="font-bold text-gray-800">Payments</h4>
                   {sale?.id && due > 0 && !mode && (
                     <button onClick={() => openForm("payment")} className="flex cursor-pointer items-center gap-2 rounded-lg bg-brand-action px-4 py-2 font-semibold text-white hover:bg-brand-ink">
-                      <Plus size={16} /> Record payment
+                      <Plus size={16} /> Record cash
                     </button>
                   )}
                 </div>
@@ -387,6 +388,8 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                     ))}
                   </div>
                 )}
+                {sale && data.installment?.id && due > 0 && (!mode || mode === "payment") &&
+                  <InstallmentCheques planId={data.installment.id} due={due} onSaved={() => { setMode(null); setRevision(v => v+1); onChanged?.(); }} />}
                 {mode === "payment" && (
                   <form onSubmit={saveEntry} className="mb-4 space-y-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -409,7 +412,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                         </label>
                       )}
                     </div>
-                    <label className="block font-semibold">Amount received (BDT)
+                    <label className="block font-semibold">Cash received (BDT)
                       <input autoFocus required type="number" min="0.01" step="0.01" max={limit} disabled={saving}
                         value={entry} onChange={event => { setEntry(event.target.value); setCarry(false); }} placeholder="Enter amount"
                         className="mt-1 block w-full rounded-lg border border-blue-200 bg-white px-3 py-2" />

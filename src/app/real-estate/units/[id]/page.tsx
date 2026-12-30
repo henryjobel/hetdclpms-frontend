@@ -1,4 +1,5 @@
 "use client";
+import InstallmentCheques from "@/components/installment-cheques";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ScheduleAmount, PaymentHistory } from "@/components/payment-history";
@@ -72,7 +73,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
     const due = Number(data.paymentSummary?.due ?? data.sale.dueAmount ?? 0);
     if (due > 0 && amount > due) { showToast(`You cannot collect more than the due amount of ${formatCurrency(due)}`, "error"); return; }
     setBusy(true);
-    try { await realEstateApi.collectSale(data.sale.id, { amount, scheduleId, expectedPaidAmount: data.sale.paidAmount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
+    try { await realEstateApi.collectSale(data.sale.id, { amount, method: "CASH", scheduleId, expectedPaidAmount: data.sale.paidAmount }); showToast("Collection recorded", "success"); setCollectAmt(""); await load(); }
     catch (e: any) { showToast(errMsg(e, "Failed"), "error"); }
     finally { setBusy(false); }
   }
@@ -204,7 +205,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
             {ps.due > 0 && <div className="flex gap-2 pt-2">
               <input value={collectAmt} onChange={(e) => setCollectAmt(e.target.value)} placeholder="Collect amount" type="number" min="0" step="any"
                 className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg w-36" />
-              <button disabled={busy} onClick={() => collect(parseFloat(collectAmt) || 0)} className="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-medium">Collect</button>
+              <button disabled={busy} onClick={() => collect(parseFloat(collectAmt) || 0)} className="px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs font-medium">Collect cash</button>
             </div>}
           </> : <p className="text-gray-500">No sale yet</p>}
         </CardContent></Card>
@@ -214,6 +215,8 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
           fixedCustomerName={buyer?.customerName || ""} onChanged={load}
           title={`Material Choices — Flat ${data.unitNo}`} />
       </div>
+      {sale && data.installment?.id && sale.dueAmount > 0 &&
+        <InstallmentCheques planId={data.installment.id} due={sale.dueAmount} onSaved={load} />}
       <Card><CardHeader><CardTitle>Installment Schedule</CardTitle></CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {schedule.length ? (
@@ -227,7 +230,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
                   <td className="p-3">{formatCurrency(r.remaining)}</td>
                   <td className="p-3 capitalize">{r.overdue ? "overdue" : r.carriedOut && !r.remaining ? "Carried forward" : r.status}</td><td className="p-3"><PaymentHistory row={r} /></td>
                   <td className="p-3">{r.remaining > 0 && <button disabled={busy} onClick={() => collect(r.remaining, r.id)}
-                    className="px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs">Collect</button>}</td>
+                    className="px-2 py-1 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-xs">Collect cash</button>}</td>
                 </tr>))}</tbody></table>
           ) : <p className="p-6 text-sm text-gray-500">No installment schedule. Enter an installment count at sale time and the schedule will be created automatically.</p>}
         </CardContent></Card>
