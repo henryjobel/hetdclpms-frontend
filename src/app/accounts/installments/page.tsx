@@ -237,7 +237,7 @@ export default function InstallmentsPage() {
               <button type="button" onClick={() => !collecting && setCollectTarget(null)}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
             <div className="px-6">
-              <InstallmentCheques planId={collectTarget.inst.id} due={collectTarget.inst.totalAmount - collectTarget.inst.paid}
+              <InstallmentCheques schedule={collectTarget.inst.schedule} initialScheduleId={collectTarget.scheduleId} planId={collectTarget.inst.id} due={collectTarget.inst.totalAmount - collectTarget.inst.paid}
                 onSaved={() => { setCollectTarget(null); void fetchAll(); }} />
             </div>
             <form onSubmit={handleCollect} className="p-6 space-y-4">

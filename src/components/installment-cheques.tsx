@@ -9,11 +9,15 @@ import { localDay } from "./payment-history";
 
 type Cheque = { chequeNo: string; chequeDate: string; amount: string };
 type Bank = { id: string; name: string; bankName: string; accountNo: string; type: string };
-type Pending = { issuingBank?: string; installmentId: string; amount: number; status: string; chequeDate: string; chequeNo: string };
+type Schedule = { id: string; dueDate: string; label?: string; amount: number; paidAmount?: number };
+type Pending = { scheduleId?: string; issuingBank?: string; installmentId: string; amount: number; status: string; chequeDate: string; chequeNo: string };
 const field = "mt-1 block w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm";
 const cents = (amount: string | number) => Math.round(Number(amount) * 100);
 
-export default function InstallmentCheques({ planId, due, onSaved }: { planId: string; due: number; onSaved: () => void }) {
+export default function InstallmentCheques({ planId, due, schedule, initialScheduleId, onSaved }: {
+  planId: string; due: number; schedule: Schedule[]; initialScheduleId?: string | null; onSaved: () => void;
+}) {
+  const [scheduleId, setScheduleId] = useState("");
   const [open, setOpen] = useState(false);
   const [banks, setBanks] = useState<Bank[]>([]);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -21,14 +25,30 @@ export default function InstallmentCheques({ planId, due, onSaved }: { planId: s
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [rows, setRows] = useState<Cheque[]>([]);
-  const [total, setTotal] = useState("");
+  const [customTotal, setTotal] = useState<string | null>(null);
   const [count, setCount] = useState("1");
   const [interval, setIntervalDays] = useState("6");
   const [first, setFirst] = useState(localDay());
   const [received, setReceived] = useState(localDay());
   const [number, setNumber] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const available = cents(due) - pending.reduce((sum, r) => sum + cents(r.amount), 0);
+  const planAvailable = Math.max(0, cents(due) - pending.reduce((sum, r) => sum + cents(r.amount), 0));
+  const choices = schedule.map((r, i) => {
+    const balance = cents(r.amount) - cents(r.paidAmount ?? 0);
+    const held = pending.reduce((sum, c) => c.scheduleId === r.id ? sum + cents(c.amount) : sum, 0);
+    const available = Math.max(0, Math.min(planAvailable, balance - held));
+    return { id: r.id, balance, available, title: (r.label || "Installment " + (i + 1)) + " · " + localDay(r.dueDate) };
+  }).filter(r => r.balance > 0);
+  const selected = choices.find(r => r.id === scheduleId);
+  const available = scheduleId ? selected?.available ?? 0 : planAvailable;
+  const total = customTotal ?? (scheduleId && available ? String(available / 100) : "");
+
+  function selectInstallment(id: string) {
+    setScheduleId(id);
+    setRows([]);
+    setTotal(null);
+    setError("");
+  }
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -69,6 +89,7 @@ export default function InstallmentCheques({ planId, due, onSaved }: { planId: s
     setSaving(true);
     try {
       await accountsApi.scheduleCheques(planId, {
+        scheduleId: scheduleId || undefined,
         issuingBank: new FormData(event.currentTarget).get("issuingBank"),
         bankAccountId: new FormData(event.currentTarget).get("bank"), receivedDate: received, cheques,
       });
@@ -81,15 +102,26 @@ export default function InstallmentCheques({ planId, due, onSaved }: { planId: s
   }
   const sum = rows.reduce((n, r) => n + cents(r.amount), 0);
   return <div className="my-3 text-sm">
-    <button type="button" disabled={saving} onClick={() => setOpen(!open)} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-brand-action">
+    <button type="button" disabled={saving} onClick={() => {
+      if (!open) selectInstallment(choices.find(r => r.id === initialScheduleId)?.id ?? "");
+      setOpen(!open);
+    }} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 font-semibold text-brand-action">
       {open ? "Close cheque schedule" : "Receive cheques"}
     </button>
     <a href="/accounts/cheques" className="ml-3 text-xs text-brand-action underline">Cheque register</a>
     {open && <form onSubmit={save} className="mt-3 rounded-xl border bg-slate-50 p-4">
       <fieldset disabled={saving || loading} className="min-w-0 space-y-3">
+        <label className="block font-medium">Apply cheques to
+          <select className={field} value={scheduleId} onChange={e => selectInstallment(e.target.value)}>
+            <option value="">Whole plan · Oldest unpaid first</option>
+            {choices.map(r => <option key={r.id} value={r.id}>{r.title} · {formatCurrency(r.available / 100)} available</option>)}
+          </select>
+        </label>
         <p>Available after pending cheques <b>{formatCurrency(available / 100)}</b></p>
-        {pending.map(r => <p key={r.chequeNo}>#{r.chequeNo} {r.issuingBank} · {localDay(r.chequeDate)} · {formatCurrency(r.amount)} · {r.status}</p>)}
-        <p className="text-xs text-slate-600">Cleared cheques pay the oldest unpaid installments first.</p>
+        {pending.filter(r => !scheduleId || r.scheduleId === scheduleId).map(r => <p key={r.chequeNo}>#{r.chequeNo} {r.issuingBank} · {localDay(r.chequeDate)} · {formatCurrency(r.amount)} · {r.status}</p>)}
+        <p className="text-xs text-slate-600">{selected
+          ? "Each cleared cheque reduces only this installment. Set Cheque count to split the amount."
+          : "Cleared cheques pay the oldest unpaid installments first, excluding amounts reserved for specific installments."}</p>
         <label className="block">Issuing bank
           <BankNameInput name="issuingBank" required className={field} />
         </label>
@@ -105,7 +137,7 @@ export default function InstallmentCheques({ planId, due, onSaved }: { planId: s
           <label>First deposit date<input className={field} required type="date" min={received} value={first} onChange={e => setFirst(e.target.value)} /></label>
           <label>Interval (days)<input className={field} required type="number" min="1" max="3650" value={interval} onChange={e => setIntervalDays(e.target.value)} /></label>
         </div>
-        <button type="button" onClick={generate} className="rounded-lg border bg-white px-3 py-2 font-semibold">Generate schedule</button>
+        <button type="button" disabled={!available} onClick={generate} className="rounded-lg border bg-white px-3 py-2 font-semibold">Generate schedule</button>
         {rows.map((r,i) => <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {(["chequeNo","chequeDate","amount"] as const).map(k => <label key={k} className="min-w-0 text-xs">
             {k === "chequeNo" ? "Cheque no." : k === "chequeDate" ? "Deposit date" : "Amount (BDT)"}

@@ -389,7 +389,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                   </div>
                 )}
                 {sale && data.installment?.id && due > 0 && (!mode || mode === "payment") &&
-                  <InstallmentCheques planId={data.installment.id} due={due} onSaved={() => { setMode(null); setRevision(v => v+1); onChanged?.(); }} />}
+                  <InstallmentCheques schedule={rows} initialScheduleId={scheduleId || initialScheduleId} planId={data.installment.id} due={due} onSaved={() => { setMode(null); setRevision(v => v+1); onChanged?.(); }} />}
                 {mode === "payment" && (
                   <form onSubmit={saveEntry} className="mb-4 space-y-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
                     <div className="grid gap-3 sm:grid-cols-2">

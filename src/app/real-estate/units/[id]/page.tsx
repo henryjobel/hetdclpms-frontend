@@ -216,7 +216,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
           title={`Material Choices — Flat ${data.unitNo}`} />
       </div>
       {sale && data.installment?.id && sale.dueAmount > 0 &&
-        <InstallmentCheques planId={data.installment.id} due={sale.dueAmount} onSaved={load} />}
+        <InstallmentCheques schedule={schedule} planId={data.installment.id} due={sale.dueAmount} onSaved={load} />}
       <Card><CardHeader><CardTitle>Installment Schedule</CardTitle></CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {schedule.length ? (
