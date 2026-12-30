@@ -33,6 +33,7 @@ interface ChequeRow {
   amount: number;
   issueDate: string;
   chequeDate: string;
+  depositedDate?: string;
   clearedDate?: string;
   remarks?: string;
   bankAccount?: { name: string; bankName: string; accountNo: string };
@@ -60,6 +61,9 @@ export default function ChequesPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState(defaultForm);
   const [clearing, setClearing] = useState<ChequeRow | null>(null);
+  const [depositOnly, setDepositOnly] = useState(false);
+  const [depositDate, setDepositDate] = useState("");
+  const [filter, setFilter] = useState("");
   const [method, setMethod] = useState<"CASH" | "BANK" | "">("");
   const [destination, setDestination] = useState("");
   const [receivedDate, setReceivedDate] = useState(localDay());
@@ -126,11 +130,12 @@ export default function ChequesPage() {
 
   async function markCheque(row: ChequeRow, status: string) {
     if (saving) return;
-    if (status !== "CLEARED" && !await confirmAction("Mark cheque #" + row.chequeNo + " (" + formatCurrency(row.amount) + ") as " + status.toLowerCase() + "?")) return;
+    if (status !== "CLEARED" && status !== "DEPOSITED" && !await confirmAction("Mark cheque #" + row.chequeNo + " (" + formatCurrency(row.amount) + ") as " + status.toLowerCase() + "?")) return;
     setSaving(true);
     try {
       await accountsApi.changeInstallmentCheque(row.id, status === "CLEARED"
-        ? { status, receivedAs: method, bankAccountId: destination || null, clearedDate: receivedDate }
+        ? { status, receivedAs: method, bankAccountId: destination || null, clearedDate: receivedDate, depositedDate: depositDate || undefined }
+        : status === "DEPOSITED" ? { status, depositedDate: depositDate }
         : { status });
       setClearing(null);
       await fetchAll();
@@ -141,7 +146,9 @@ export default function ChequesPage() {
   }
 
   const destinations = accounts.filter(a => (a.type.toLowerCase() === "cash") === (method === "CASH"));
-  function openClearance(row: ChequeRow) {
+  function openClearance(row: ChequeRow, deposit = false) {
+    setDepositOnly(deposit);
+    setDepositDate(deposit ? localDay() : "");
     setMethod("");
     setDestination("");
     setReceivedDate(localDay());
@@ -167,13 +174,20 @@ export default function ChequesPage() {
       </div>
 
       {clearing && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-        <form role="dialog" aria-modal="true" aria-label="Clear cheque" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
-          onSubmit={event => { event.preventDefault(); void markCheque(clearing, "CLEARED"); }}>
+        <form role="dialog" aria-modal="true" aria-label={depositOnly ? "Record deposit" : "Clear cheque"} className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+          onSubmit={event => { event.preventDefault(); void markCheque(clearing, depositOnly ? "DEPOSITED" : "CLEARED"); }}>
           <fieldset disabled={saving} className="space-y-4 text-sm">
-            <h2 className="text-lg font-semibold">Clear cheque #{clearing.chequeNo}</h2>
+            <h2 className="text-lg font-semibold">{depositOnly ? "Record deposit" : "Clear cheque"} #{clearing.chequeNo}</h2>
             <p>{clearing.payeeName} / {clearing.remarks} / <b>{formatCurrency(clearing.amount)}</b></p>
-            <label className="block">Date received
-              <input required className="mt-1 block w-full rounded-lg border p-2" type="date" min={localDay(clearing.chequeDate)} max={localDay()}
+            <p className="text-xs text-slate-600">Cheque received {localDay(clearing.issueDate)} · Planned deposit {localDay(clearing.chequeDate)}</p>
+            {clearing.depositedDate ? <p>Deposited on {localDay(clearing.depositedDate)}</p> :
+              <label className="block">Actual deposit date{!depositOnly && " (optional)"}
+                <input required={depositOnly} className="mt-1 block w-full rounded-lg border p-2" type="date"
+                  min={localDay(clearing.issueDate)} max={localDay()} value={depositDate} onChange={e => setDepositDate(e.target.value)} />
+              </label>}
+            {depositOnly ? <p className="text-slate-600">This records the deposit only. Confirm receipt when the money arrives.</p> : <>
+            <label className="block">Money received on
+              <input required className="mt-1 block w-full rounded-lg border p-2" type="date" min={depositDate || localDay(clearing.depositedDate || clearing.issueDate)} max={localDay()}
                 value={receivedDate} onChange={e => setReceivedDate(e.target.value)} />
             </label>
             <fieldset><legend className="mb-2 font-semibold">Where did you receive the money?</legend>
@@ -192,33 +206,46 @@ export default function ChequesPage() {
               </select>
             </label>}
             {method === "BANK" && !destinations.length && <p><a target="_blank" rel="noreferrer" className="underline" href="/accounts/bank-reconciliation">Add bank account</a> then <button type="button" className="underline" onClick={fetchAll}>refresh</button>.</p>}
+            </>}
             <div className="flex justify-end gap-3">
               <button type="button" onClick={() => setClearing(null)}>Cancel</button>
-              <button disabled={!method || (method === "BANK" && !destination)} className="rounded-lg bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">Confirm receipt</button>
+              <button disabled={!depositOnly && (!method || (method === "BANK" && !destination))} className="rounded-lg bg-green-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{depositOnly ? "Save deposit" : "Confirm receipt"}</button>
             </div>
           </fieldset>
         </form>
       </div>}
       {upcoming.length > 0 && <Card className="mb-5">
-        <CardHeader><CardTitle>Installment cheques to process ({upcoming.length})</CardTitle></CardHeader>
-        <CardContent className="max-h-96 divide-y overflow-y-auto">
-          {upcoming.map(r => {
+        <details>
+          <summary className="cursor-pointer p-4 text-sm font-semibold">
+            Installment cheques to process ({upcoming.length})
+            <span className="ml-3 font-normal text-slate-600">{upcoming.filter(r => r.status === "PENDING").length} in hand · {upcoming.filter(r => r.status === "DEPOSITED").length} deposited</span>
+          </summary>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-y bg-slate-50 px-4 py-2 text-xs">
+            <span>Planned dates are reminders. Record the actual dates when you process a cheque.</span>
+            <select aria-label="Filter installment cheques" className="rounded-lg border bg-white p-2" value={filter} onChange={e => setFilter(e.target.value)}>
+              <option value="">All open cheques</option><option value="PENDING">In hand</option><option value="DEPOSITED">Deposited</option>
+            </select>
+          </div>
+        <CardContent className="max-h-80 divide-y overflow-y-auto">
+          {filter && !upcoming.some(r => r.status === filter) && <p className="py-4 text-sm">No cheques in this group.</p>}
+          {upcoming.filter(r => !filter || r.status === filter).map(r => {
             const date = localDay(r.chequeDate);
-            const ready = date <= localDay();
+            const ready = date <= localDay() && r.status === "PENDING";
             return <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-              <div><b className={ready ? "text-amber-800" : "text-slate-600"}>{date} {ready && r.status === "PENDING" && " / Due for deposit"}</b>
+              <div><b className={ready ? "text-amber-800" : "text-slate-600"}>{r.depositedDate ? "Deposited " + localDay(r.depositedDate) : "Planned deposit " + date}</b>
                 <p>#{r.chequeNo} / {r.payeeName} / {r.remarks} / {r.issuingBank || "Unknown issuer"}{r.bankAccount && " / Planned: " + r.bankAccount.name}</p>
                 <p>{formatCurrency(r.amount)} / {r.status}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {r.status === "PENDING" && <button disabled={saving || !ready} onClick={() => markCheque(r,"DEPOSITED")} className="rounded-lg border px-3 py-2 disabled:opacity-40">Deposited</button>}
-                <button disabled={saving || !ready} onClick={() => openClearance(r)} className="rounded-lg bg-green-700 px-3 py-2 text-white disabled:opacity-40">Clear cheque</button>
+                {r.status === "PENDING" && <button disabled={saving} onClick={() => openClearance(r, true)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Record deposit</button>}
+                <button disabled={saving} onClick={() => openClearance(r)} className="rounded-lg bg-green-700 px-3 py-2 text-white disabled:opacity-40">Clear cheque</button>
                 <button disabled={saving} onClick={() => markCheque(r,"BOUNCED")} className="rounded-lg border px-3 py-2 text-red-700">Bounced</button>
                 <button disabled={saving} onClick={() => markCheque(r,"CANCELLED")} className="rounded-lg border px-3 py-2">Cancel</button>
               </div>
             </div>;
           })}
         </CardContent>
+        </details>
       </Card>}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -236,13 +263,15 @@ export default function ChequesPage() {
               columns={[
                 { key: "chequeNo", header: "Cheque No" },
                 { key: "receivedAs", header: "Received as", render: (v, row) => v ? String(v) : row.installmentId && row.status === "CLEARED" ? "BANK" : "-" },
+                { key: "issueDate", header: "Issued / received", render: v => v ? localDay(String(v)) : "-" },
+                { key: "depositedDate", header: "Deposited on", render: v => v ? localDay(String(v)) : "-" },
                 { key: "clearedDate", header: "Cleared on", render: v => v ? localDay(String(v)) : "-" },
                 { key: "issuingBank", header: "Issuing bank", render: v => String(v || "-") },
                 { key: "bankAccount", header: "Our account", render: (_v, row) => (row as unknown as ChequeRow).bankAccount?.name || (row.receivedAs === "CASH" ? "Cash in hand" : "-") },
                 { key: "type", header: "Type" },
                 { key: "payeeName", header: "Payee" },
                 { key: "amount", header: "Amount", render: (v) => formatCurrency(v as number) },
-                { key: "chequeDate", header: "Cheque Date", render: (v) => formatDate(v as string) },
+                { key: "chequeDate", header: "Cheque / planned date", render: (v) => formatDate(v as string) },
                 { key: "status", header: "Status", render: (v) => <Badge variant={v === "CLEARED" ? "success" : v === "BOUNCED" ? "danger" : "warning"}>{v as string}</Badge> },
                 { key: "id", header: "Actions", render: (v, row) => row.installmentId ? <span className="text-xs">{String(row.remarks)}</span> : (
                   <div className="flex items-center gap-2">
