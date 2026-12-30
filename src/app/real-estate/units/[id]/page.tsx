@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ScheduleAmount, PaymentHistory } from "@/components/payment-history";
 import { MainLayout } from "@/components/layout/main-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import FlatInfoEditor from "@/components/flat-info-editor";
 import FlatSaleEditor from "@/components/flat-sale-editor";
 import MaterialChoices from "@/components/material-choices";
 import { realEstateApi } from "@/lib/api";
@@ -24,6 +25,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
   const [materials, setMaterials] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [collectAmt, setCollectAmt] = useState("");
+  const [editingInfo, setEditingInfo] = useState(false);
   const [editingPlan, setEditingPlan] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -101,7 +103,11 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
         </button>
       )}
       <div className="grid md:grid-cols-3 gap-4 mb-4">
-        <Card><CardHeader><CardTitle>Flat Info</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
+        <Card><CardHeader className="flex items-center justify-between gap-2"><CardTitle>Flat Info</CardTitle>
+          {!editingInfo && <button aria-label="Edit flat info" onClick={() => setEditingInfo(true)} className="rounded-lg border px-3 py-1.5 text-sm font-semibold text-brand-action">Edit</button>}
+        </CardHeader><CardContent className="text-sm space-y-1">
+          {editingInfo ? <FlatInfoEditor key={id} flat={data} onCancel={() => setEditingInfo(false)}
+            onSaved={() => { setEditingInfo(false); void load(); }} /> : <>
           <p>Size: {data.size ? `${data.size} ${data.sizeUnit || ""}` : "—"}</p>
           <p>Floor: {data.floor || "—"} · Facing: {data.facing || "—"}</p>
           <p>Block: {data.block?.name || "—"}{data.road?.name ? ` · Road: ${data.road.name}` : ""}</p>
@@ -116,6 +122,7 @@ export default function FlatDetailPage({ params }: { params: Promise<{ id: strin
               </button>
             ))}
           </div>
+          </>}
         </CardContent></Card>
         <Card><CardHeader><CardTitle>Buyer</CardTitle></CardHeader><CardContent className="text-sm space-y-1">
           {buyer ? <>
