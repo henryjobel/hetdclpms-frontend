@@ -2,6 +2,7 @@
 import InstallmentCheques from "@/components/installment-cheques";
 import { useEffect, useState } from "react";
 import FlatSaleEditor from "./flat-sale-editor";
+import { BookingPaymentFields, bookingPayment } from "./booking-payment-fields";
 import { installmentDaysLate, ScheduleAmount, PaymentHistory, localDay, paymentTiming, hasAdvance } from "./payment-history";
 import Link from "next/link";
 import { realEstateApi } from "@/lib/api";
@@ -79,7 +80,7 @@ interface FlatDetailProps {
 
 export default function FlatDetailModal({ unitId, onClose, onChanged, initialScheduleId, openSaleEditor }: FlatDetailProps) {
   const [revision, setRevision] = useState(0);
-  const [mode, setMode] = useState<"buyer" | "payment" | "sale" | null>(null);
+  const [mode, setMode] = useState<"booking" | "buyer" | "payment" | "sale" | null>(null);
   const [contact, setContact] = useState({ customerName: "", customerPhone: "", customerAddress: "" });
   const [received, setReceived] = useState("");
   const [carry, setCarry] = useState(false);
@@ -196,7 +197,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
     if (left > 0.005) allocations.push({ label: "Sale balance outside schedule", applied: left });
   }
 
-  function openForm(action: "buyer" | "payment") {
+  function openForm(action: "booking" | "buyer" | "payment") {
     setContact({ customerName: name, customerPhone: phone, customerAddress: address });
     setEntry("");
     setReceived(localDay());
@@ -206,13 +207,24 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
     setMode(action);
   }
 
-  async function saveEntry(event: React.FormEvent) {
+  async function saveEntry(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!mode || saving) return;
     setSaving(true);
     setSaveError("");
     try {
-      if (mode === "buyer") {
+      if (mode === "booking") {
+        if (buyer || status !== "AVAILABLE" || !validBuyer || !received || !Number.isFinite(amount) || amount < 0) return;
+        const payment = bookingPayment(event.currentTarget);
+        if (payment.paymentMethod === "CHEQUE" && amount <= 0) {
+          setSaveError("Enter a booking amount greater than zero for a cheque.");
+          return;
+        }
+        await realEstateApi.createBooking({
+          ...buyerChanges, ...payment, projectId: data.projectId ?? data.project?.id, unitId,
+          bookingDate: received, bookingAmount: amount,
+        });
+      } else if (mode === "buyer") {
         if (!validBuyer) return;
         if (sale) await realEstateApi.updateSale(sale.id, buyerChanges);
         else await realEstateApi.updateBooking(booking.id, buyerChanges);
@@ -227,7 +239,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
     } catch (err: any) {
       setSaveError(err.response?.data?.error || (mode === "payment"
         ? "Could not confirm payment. Reopen the flat and check the balance before retrying."
-        : "Could not save buyer details."));
+        : mode === "booking" ? "Could not create booking." : "Could not save buyer details."));
       return;
     } finally {
       setSaving(false);
@@ -235,7 +247,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
     const paymentMessage = carry && target
       ? `Payment recorded. ${formatCurrency(balance)} moved to ${fmtDate(target.dueDate)}.`
       : "Payment recorded";
-    showToast(mode === "buyer" ? "Buyer details updated" : paymentMessage, "success");
+    showToast(mode === "booking" ? "Customer and booking saved" : mode === "buyer" ? "Buyer details updated" : paymentMessage, "success");
     setMode(null);
     setRevision(value => value + 1);
     onChanged?.();
@@ -244,7 +256,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
   const controls = (disabled: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
       <button disabled={saving || disabled} className="cursor-pointer rounded-lg bg-brand-action px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-        {saving ? "Saving..." : mode === "buyer" ? "Save buyer" : "Confirm payment"}
+        {saving ? "Saving..." : mode === "booking" ? "Confirm booking" : mode === "buyer" ? "Save buyer" : "Confirm payment"}
       </button>
       <button type="button" disabled={saving} onClick={() => setMode(null)} className="cursor-pointer px-3 py-2">Cancel</button>
       {saveError && <p role="alert" className="w-full text-red-700">{saveError}</p>}
@@ -289,17 +301,27 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
           {!loading && data && mode !== "sale" && (
             <>
               {!mode && (sale || booking || status === "AVAILABLE") && (
-                <button onClick={() => setMode("sale")} className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-action px-4 py-3 font-semibold text-white hover:bg-brand-ink">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                {!buyer && status === "AVAILABLE" && (
+                  <button onClick={() => openForm("booking")} className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-brand-action px-4 py-3 font-semibold text-brand-action">
+                    <Plus size={16}/> Add customer &amp; book unit
+                  </button>
+                )}
+                <button disabled={!sale && booking?.paymentMethod === "CHEQUE" && booking.cheque?.status !== "CLEARED"} onClick={() => setMode("sale")} className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-action px-4 py-3 font-semibold text-white hover:bg-brand-ink disabled:opacity-60">
                   {sale ? <Pencil size={16}/> : <Plus size={16}/>}
                   {sale ? (due && !rows.length ? "Set up installments" : "Edit sale & installments") :
                     booking ? "Convert booking to sale" : "Sell unit & set installments"}
                 </button>
+                </div>
+              )}
+              {!mode && !sale && booking?.paymentMethod === "CHEQUE" && booking.cheque?.status !== "CLEARED" && (
+                <p>Clear the booking cheque in the <Link href="/accounts/cheques" className="text-brand-action underline">cheque register</Link> to convert this booking to a sale.</p>
               )}
               <div>
-                <p className="font-bold text-gray-800 mb-2">{sale ? "Sold To (Buyer)" : booking ? "Booked By (Buyer)" : "Buyer"}</p>
-                {buyer ? (
+                <p className="font-bold text-gray-800 mb-2">{mode === "booking" ? "New booking" : sale ? "Sold To (Buyer)" : booking ? "Booked By (Buyer)" : "Buyer"}</p>
+                {buyer || mode === "booking" ? (
                   <div className="border border-gray-100 rounded-xl px-4 py-3 space-y-1">
-                    {mode === "buyer" ? (
+                    {mode === "buyer" || mode === "booking" ? (
                       <form onSubmit={saveEntry} className="space-y-3 pb-2">
                         <div className="grid gap-3 sm:grid-cols-2">
                           <label className="font-medium">Customer name
@@ -318,6 +340,19 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                               className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2" />
                           </label>
                         </div>
+                        {mode === "booking" && (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <label className="font-medium">Booking date
+                              <input type="date" required value={received} disabled={saving} onChange={e => setReceived(e.target.value)}
+                                className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2" />
+                            </label>
+                            <label className="font-medium">Booking amount (BDT)
+                              <input type="number" min="0" step="0.01" placeholder="0" value={entry} disabled={saving} onChange={e => setEntry(e.target.value)}
+                                className="mt-1 block w-full rounded-lg border border-gray-200 px-3 py-2" />
+                            </label>
+                            <BookingPaymentFields disabled={saving} />
+                          </div>
+                        )}
                         {controls(!validBuyer)}
                       </form>
                     ) : (
@@ -330,7 +365,7 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                         )}
                       </div>
                     )}
-                    {mode !== "buyer" && (
+                    {buyer && mode !== "buyer" && (
                       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 py-1">
                         <dt className="text-gray-500">Phone</dt>
                         <dd>{phone ? (
@@ -352,6 +387,8 @@ export default function FlatDetailModal({ unitId, onClose, onChanged, initialSch
                             {b.customerName}{b.customerPhone ? ` · ${b.customerPhone}` : ""} · {b.status}
                             {b.bookingDate ? ` · ${fmtDate(b.bookingDate)}` : ""}
                             {b.bookingAmount != null ? ` · ${formatCurrency(num(b.bookingAmount))}` : ""}
+                            {b.paymentMethod === "CASH" && " · Cash"}
+                            {b.cheque && <span className="block">Cheque #{b.cheque.chequeNo} · {b.cheque.issuingBank} · {fmtDate(b.cheque.chequeDate)} · {b.cheque.status}</span>}
                           </p>
                         ))}
                       </div>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/main-layout";
+import { BookingPaymentFields, bookingPayment } from "@/components/booking-payment-fields";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { projectsApi, realEstateApi } from "@/lib/api";
@@ -21,6 +22,8 @@ interface Booking {
   customerEmail?: string;
   bookingDate: string;
   bookingAmount: number;
+  paymentMethod?: string;
+  cheque?: { chequeNo: string; status: string };
   status: string;
   remarks?: string;
   project: { name: string };
@@ -40,6 +43,7 @@ export default function RealEstateBookingsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   async function fetchAll() {
     try {
@@ -55,6 +59,7 @@ export default function RealEstateBookingsPage() {
   useEffect(() => { fetchAll(); }, []);
 
   function closeModal() {
+    setError("");
     setShowModal(false);
     setEditId(null);
     setForm(defaultForm);
@@ -76,12 +81,14 @@ export default function RealEstateBookingsPage() {
     setShowModal(true);
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
+    setError("");
     try {
       const payload = {
         ...form,
+        ...(!editId && bookingPayment(e.currentTarget)),
         bookingAmount: parseFloat(form.bookingAmount) || 0,
         bookingDate: form.bookingDate ? new Date(form.bookingDate).toISOString() : undefined,
       };
@@ -89,6 +96,8 @@ export default function RealEstateBookingsPage() {
       else await realEstateApi.createBooking(payload);
       closeModal();
       await fetchAll();
+    } catch (err) {
+      setError((err as { response?: { data?: { error?: string } } }).response?.data?.error || "Could not save booking.");
     } finally {
       setSaving(false);
     }
@@ -136,6 +145,10 @@ export default function RealEstateBookingsPage() {
                 { key: "unit", header: "Unit", render: (_v, row) => `${(row as unknown as Booking).unit.unitNo} (${(row as unknown as Booking).unit.type})` },
                 { key: "bookingDate", header: "Date", render: (v) => formatDate(v as string) },
                 { key: "bookingAmount", header: "Amount", render: (v) => formatCurrency(v as number) },
+                { key: "paymentMethod", header: "Payment method", render: (method, row) => {
+                  const cheque = (row as unknown as Booking).cheque;
+                  return cheque ? `Cheque #${cheque.chequeNo} · ${cheque.status}` : method === "CASH" ? "Cash" : "—";
+                } },
                 { key: "status", header: "Status" },
                 { key: "id", header: "Actions", render: (v, row) => (
                   <div className="flex items-center gap-2">
@@ -154,7 +167,7 @@ export default function RealEstateBookingsPage() {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl mx-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl mx-4 max-h-[95vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <h3 className="text-base font-semibold text-gray-900">{editId ? "Edit Booking" : "New Booking"}</h3>
               <button onClick={closeModal}><X className="w-5 h-5 text-gray-400" /></button>
@@ -193,9 +206,11 @@ export default function RealEstateBookingsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Booking Amount</label>
-                  <input value={form.bookingAmount} onChange={(e) => setForm({ ...form, bookingAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
+                  <input type="number" min="0" step="0.01" readOnly={!!editId && bookings.some(b => b.id === editId && !!b.cheque)} value={form.bookingAmount} onChange={(e) => setForm({ ...form, bookingAmount: e.target.value })} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                 </div>
+                {!editId && <BookingPaymentFields disabled={saving} />}
               </div>
+              {error && <p role="alert" className="text-red-700">{error}</p>}
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={closeModal} className="px-4 py-2 text-sm border border-gray-200 rounded-lg">Cancel</button>
                 <button type="submit" disabled={saving} className="px-4 py-2 text-sm bg-amber-500 text-white rounded-lg">

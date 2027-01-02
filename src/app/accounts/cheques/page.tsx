@@ -123,6 +123,8 @@ export default function ChequesPage() {
       else await accountsApi.createCheque(payload);
       closeModal();
       fetchAll();
+    } catch (err) {
+      showToast((err as { response?: { data?: { error?: string } } }).response?.data?.error || "Could not save cheque", "error");
     } finally {
       setSaving(false);
     }
